@@ -334,6 +334,52 @@ class GuestLauncher(private val host: Activity) {
         private val refusedServiceCalls: MutableSet<String> = ConcurrentHashMap.newKeySet<String>()
 
         /**
+         * Host-service connections handed to the platform on behalf of a guest.
+         *
+         * Android 17 added a three-argument ServiceConnection.onServiceConnected
+         * carrying an IBinderSession, and LoadedApk calls that overload on the
+         * connection it was given. A guest archive's dynamic proxy (Unity's
+         * JNIBridge proxy for Play services, for one) only knows the classic
+         * two-argument method, so handing the proxy straight to bindService
+         * makes the platform invoke an interface method the guest cannot
+         * resolve and the process dies with NoSuchMethodError. The wrapper is a
+         * real host object: the platform invokes its inherited default overload,
+         * which reaches our two-argument override, and that forwards the
+         * classic callback to the guest's connection.
+         */
+        private val hostServiceConnections =
+            java.util.IdentityHashMap<ServiceConnection, ServiceConnection>()
+
+        private fun hostServiceConnectionFor(conn: ServiceConnection): ServiceConnection =
+            synchronized(hostServiceConnections) {
+                hostServiceConnections.getOrPut(conn) {
+                    object : ServiceConnection {
+                        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+                            runCatching { conn.onServiceConnected(name, service) }
+                                .onFailure {
+                                    ArmbatLog.w(TAG, "guest host service connected callback failed", it)
+                                }
+                        }
+
+                        override fun onServiceDisconnected(name: ComponentName?) {
+                            runCatching { conn.onServiceDisconnected(name) }
+                                .onFailure {
+                                    ArmbatLog.w(TAG, "guest host service disconnected callback failed", it)
+                                }
+                        }
+
+                        override fun onBindingDied(name: ComponentName?) {
+                            runCatching { conn.onBindingDied(name) }
+                        }
+
+                        override fun onNullBinding(name: ComponentName?) {
+                            runCatching { conn.onNullBinding(name) }
+                        }
+                    }
+                }
+            }
+
+        /**
          * Package queries from a guest describe the archive, not the container:
          * an SDK reads its own <meta-data> and its own version through this, and
          * the platform would answer both from the container's manifest.
@@ -876,7 +922,13 @@ class GuestLauncher(private val host: Activity) {
                 return guestServices.bind(service, conn, flags)
             }
             if (presentOnHost(service)) {
-                return runCatching { super.bindService(service, conn, flags) }.getOrDefault(false)
+                val hostConnection = hostServiceConnectionFor(conn)
+                val bound = runCatching { super.bindService(service, hostConnection, flags) }
+                    .getOrDefault(false)
+                if (!bound) {
+                    synchronized(hostServiceConnections) { hostServiceConnections.remove(conn) }
+                }
+                return bound
             }
             refuseService("bindService", service)
             return false
@@ -886,7 +938,10 @@ class GuestLauncher(private val host: Activity) {
             if (guestServicesHosted?.unbind(conn) == true) {
                 return
             }
-            super.unbindService(conn)
+            val hostConnection = synchronized(hostServiceConnections) {
+                hostServiceConnections.remove(conn)
+            }
+            super.unbindService(hostConnection ?: conn)
         }
 
         override fun startService(service: Intent): ComponentName? {
