@@ -1,0 +1,8 @@
+Bit32 1.0.0
+* Forked from Armbat and rebranded as Bit32 (com.bit32)
+* Batch APK import with progress; library filter and sort; favourites and play history
+* 32-bit readiness details and ARM64-only launch guard
+* Offline compatibility database for 236 games
+* Per-game save backup and restore with zip path validation
+* In-app session log viewer with copy and share
+* New Bit32 icon, mascot and storage root /sdcard/bit32

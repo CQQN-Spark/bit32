@@ -24,7 +24,7 @@ import java.util.concurrent.ConcurrentHashMap
  * keeps the check cheap after the first call.
  */
 object GuestAudio {
-    private const val TAG = "Armbat"
+    private const val TAG = "Bit32"
     private const val maxDepth = 2
     private val paths = ConcurrentHashMap<Class<*>, List<List<Field>>>()
 

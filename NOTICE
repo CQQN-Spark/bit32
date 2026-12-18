@@ -1,6 +1,11 @@
 Armbat
 Copyright 2026 dima-xd
 
+Bit32 is a modified fork of Armbat (https://github.com/dima-xd/armbat).
+Bit32 modifications Copyright 2026 Bit32 contributors.
+The original Armbat copyright, attribution and license notices are preserved
+below and in LICENSE.
+
 Armbat itself is licensed under the Apache License, Version 2.0; the full text
 is in LICENSE.
 

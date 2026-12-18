@@ -12,7 +12,7 @@ import java.io.File
  * no writer of its own because two clocks and two formats in one session are
  * exactly what makes a log hard to read.
  *
- * The file lives in the shared tree (`/sdcard/armbat/logs/current.log`) so it
+ * The file lives in the shared tree (`/sdcard/bit32/logs/current.log`) so it
  * can be pulled with adb or a file manager without root, and falls back to the
  * private directory while all-files access is missing. Records older than the
  * rotation window are dropped by the native side.
@@ -60,7 +60,7 @@ object ArmbatLog {
             nativeStart(directory(context).absolutePath)
         }.getOrDefault(false)
         if (!native) {
-            Log.w("Armbat", "log: file logging unavailable, logcat only")
+            Log.w("Bit32", "log: file logging unavailable, logcat only")
             return
         }
         // The stored choice wins over the built-in default. `debug.armbat.log`
@@ -93,7 +93,7 @@ object ArmbatLog {
         if (native) {
             runCatching { nativeSetLevel(level) }
         }
-        i("Armbat", "log level: ${nameOf(level)}")
+        i("Bit32", "log level: ${nameOf(level)}")
     }
 
     private fun preferences(): android.content.SharedPreferences? =
@@ -101,7 +101,7 @@ object ArmbatLog {
 
     /**
      * The directory a run is written to. The shared tree is the useful place:
-     * `adb pull /sdcard/armbat/logs` needs no root and no `run-as`. The
+     * `adb pull /sdcard/bit32/logs` needs no root and no `run-as`. The
      * all-files permission is not trusted as a flag -- it is checked by writing
      * a probe file, because the flag and the mount can disagree right after the
      * grant -- and the private directory is the fallback.

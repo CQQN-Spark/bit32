@@ -1,1 +1,1 @@
-Run 32-bit ARM apps on 64-bit only Android
+Run old 32-bit ARM games on 64-bit-only Android

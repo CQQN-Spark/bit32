@@ -254,6 +254,6 @@ class GuestServices(
     }
 
     private companion object {
-        const val TAG = "Armbat"
+        const val TAG = "Bit32"
     }
 }

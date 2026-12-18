@@ -91,7 +91,7 @@
         <!--
             android:debuggable is deliberately absent: the platform sets it for
             the debug build type, and a release build must not carry it. The
-            guest's log already lands in /sdcard/armbat/logs, so a release APK
+            guest's log already lands in /sdcard/bit32/logs, so a release APK
             needs no `run-as`; one built from this manifest is never debuggable.
         -->
 

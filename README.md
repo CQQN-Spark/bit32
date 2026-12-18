@@ -1,312 +1,140 @@
-English · [中文](README.zh.md) · [Website](https://armbat.arcueid.space) · [Discord](https://discord.gg/dSpQ7XamWT)
+# Bit32
 
-[![Latest release](https://img.shields.io/github/v/release/dima-xd/armbat?sort=semver&label=release)](https://github.com/dima-xd/armbat/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/dima-xd/armbat/total?label=downloads)](https://github.com/dima-xd/armbat/releases)
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
-[![Android](https://img.shields.io/badge/Android-12%2B%20%C2%B7%20arm64--v8a-3DDC84?logo=android&logoColor=white)](#requirements)
-[![Stars](https://img.shields.io/github/stars/dima-xd/armbat?label=stars)](https://github.com/dima-xd/armbat/stargazers)
+Bit32 runs old 32-bit ARM Android games on phones that no longer support them.
+Import an APK, tap it, play. It is a fork of the open-source
+[Armbat](https://github.com/dima-xd/armbat) project, rebuilt for Android
+13–17 and 64-bit-only devices with a larger, more practical launcher.
 
-# Armbat
+Plenty of current phones ship with only `arm64-v8a`: an `armeabi-v7a` or
+`armeabi` APK refuses to install, and the Play Store says the game is not
+compatible. Bit32 gives those archives somewhere to run inside a normal app.
+No root is required, no repackaging is needed, and the original APK stays
+unmodified.
 
-Armbat runs 32-bit ARM Android games on phones that no longer support them.
-Import an APK, tap it, play. No root, no repackaging, no second Android inside.
+## What is different in Bit32?
 
-Plenty of phones sold in the last few years have dropped the 32-bit ABI
-completely: an `armeabi-v7a` APK refuses to install, and Play says the game is not
-compatible with your device. Armbat gives those archives somewhere to run. A game
-that goes through it stays a file in a folder you can open from any file manager;
-nothing is patched and nothing is installed.
-
-## Download
-
-| Build | Where |
-|---|---|
-| Stable | [releases/latest](https://github.com/dima-xd/armbat/releases/latest) |
-| Nightly | [releases/tag/nightly](https://github.com/dima-xd/armbat/releases/tag/nightly) |
-| Every build and changelog | [armbat.arcueid.space/builds](https://armbat.arcueid.space/builds) |
-
-The app can also switch between the two channels in its settings.
-
-## What it does
-
-- Runs unmodified 32-bit ARM archives, `armeabi-v7a` and the older `armeabi`
-  (ARMv6). 64-bit packages are not translated.
-- A game keeps its own resolution, and rotation works.
-- Touch reaches the guest as the platform delivered it: pointer ids, action index,
-  pressure and timing are preserved, so multitouch in a game behaves as it does on
-  a device that still has 32-bit support.
-- Motion sensors work.
-- Audio goes through OpenSLES.
-- Saves, settings and expansion files live in `/sdcard/armbat/`, so a save can be
-  copied in before the first launch and backed up later.
-- An expansion file or a cache archive is picked in the launcher and placed where
-  the game looks for it, without a file manager
-  ([guides/game-data.md](guides/game-data.md)).
-- A game that ships a protection SDK and refuses its own environment can be told
-  to skip it, per app ([guides/silence.md](guides/silence.md)).
-
-## Screenshots
-
-All of these run on a phone with no 32-bit ABI at all.
-
-| N.O.V.A. 3 | Subway Surfers | The Sims 3 |
-|:---:|:---:|:---:|
-| ![N.O.V.A. 3](screenshots/nova3.jpg) | ![Subway Surfers](screenshots/subway.jpg) | ![The Sims 3](screenshots/sims3.jpg) |
-
-## Compatibility
-
-Games are checked one at a time on real hardware, and the reports are collected on
-the site: [armbat.arcueid.space/compatibility](https://armbat.arcueid.space/compatibility).
-If something runs for you and is missing from that list, add a report with the
-[game compatibility template](https://github.com/dima-xd/armbat/issues/new?template=game_compatibility.yml).
-A log from a game that fails is just as useful as one from a game that works.
+- **Batch APK import** — pick several APKs at once in the system file picker
+  and import them with progress feedback.
+- **Favourites, filters and sorting** — hold any game to star it, filter the
+  library to favourites, 32-bit games or 64-bit-only apps, and sort by recent,
+  name or most recently played.
+- **Real 32-bit readiness checks** — every archive reports whether it carries
+  `armeabi-v7a` / `armeabi` code, and 64-bit-only archives are clearly marked
+  and blocked before launch.
+- **Offline community compatibility notes** — 236 games from Armbat's public
+  compatibility reports are bundled as an offline database with playable /
+  boots / menus / in-game / no-run status and tester notes.
+- **Per-game save backup and restore** — snapshot a game's `files`,
+  `shared_prefs` and `databases` folders into `/sdcard/bit32/backups` as a zip,
+  then restore any snapshot later. Restore validates every path against zip
+  slip and limits writes to the game's own data folder.
+- **In-app session log viewer** — open the current container log from Settings,
+  refresh, copy it to the clipboard or share it without adb.
+- **Play history** — each game shows how many times it has been launched and
+  when it was last played.
+- **Bit32 identity** — new package name `com.bit32`, new icon, mascot and
+  storage root `/sdcard/bit32`. The upstream self-updater is disabled because
+  this is an independent fork.
+- Everything from Armbat still works: Dynarmic-based ARM32 translation, JNI,
+  Dex and ART execution, sensors, audio, expansion files and per-app settings.
 
 ## Requirements
 
-- Android 12 (API 31) or newer on `arm64-v8a`. The device may have no 32-bit ABI
-  at all; that is the case the container exists for.
-- A GPU whose driver exposes EGL and GLES 2.0 or newer; rendering is forwarded to
-  the host driver.
-- "All files access" granted to the app: the library, a game's data and its
-  expansion files live under shared storage.
-- 32-bit ARM archives are supported: `armeabi-v7a` and the older `armeabi`
-  (ARMv6).
+- Android 12 (API 31) or newer on `arm64-v8a`.
+- A GPU driver with EGL and GLES 2.0 or newer.
+- "All files access" permission so the library and saves can live in
+  `/sdcard/bit32`.
+- A 32-bit ARM APK: `armeabi-v7a` or the older `armeabi` (ARMv6). 64-bit-only
+  APKs and Win32/PC programs are not supported.
 
-## Install
+## Download and install
 
-1. Download the APK from [releases](https://github.com/dima-xd/armbat/releases/latest)
-   and install it, allowing installs from this source.
-2. Grant "All files access" when the app asks. Without the grant the library stays
-   empty.
-3. Put a game APK into `/sdcard/armbat/`, or use Import in the app.
-4. Tap the game in the library.
+Development builds are produced by GitHub Actions for every push to `master`.
+Open the [Actions page](https://github.com/CQQN-Spark/bit32/actions), choose the
+latest successful `build` run and download its APK artifact. Releases use the
+same signing key so newer builds install over older ones.
 
-An archive can be deleted from the same card it was imported from. Deleting it
-removes the APK from `/sdcard/armbat/`, not the save data.
+The package name is `com.bit32` (debug builds use `com.bit32.debug`), so it can
+be installed alongside upstream Armbat.
 
-## Where files live
+## Storage layout
 
-The container keeps everything under one folder on shared storage: `armbat` in
-the root of the user storage, `/sdcard/armbat` on most devices. A private app
-directory would not do, because imported APKs, saves and expansion files have to
-be reachable from a file manager. The same folder is what the guest sees as its
-own `/sdcard`.
+Everything Bit32 owns lives in one shared folder:
 
-```
-/sdcard/armbat/
-  logs/                            runtime and guest log files
-  <package>-<version>.apk          imported archives
-  silence/<package>                entries for Bypass checks
-  android/data/<package>/
-    files/                         Context.getFilesDir()
-    cache/                         Context.getCacheDir()
-    databases/                     SQLite databases
-    shared_prefs/                  SharedPreferences
-    external/files/                Context.getExternalFilesDir()
-    external/cache/                Context.getExternalCacheDir()
-  android/obb/<package>/           expansion files, main.*.obb and patch.*.obb
+```text
+/sdcard/bit32/
+  *.apk                              imported game archives
+  android/data/<package>/            each game's files, shared_prefs, databases, cache
+  android/obb/<package>/             expansion files
+  backups/<package>-<timestamp>.zip  save snapshots created by Bit32
+  logs/current.log                   native session log
+  silence/<package>                  optional protection-SDK skip list
+  app-libs/                          staged guest libraries
 ```
 
-An imported archive is stored as `<packageName>-<versionName>.apk`, for example
-`com.example.game-1.2.3.apk`. Importing another version of the same package
-deletes the previous file, so the library keeps one copy per package. An APK
-copied into the folder by hand is picked up as well.
+Deleting a game from the library removes its APK from `/sdcard/bit32/` but
+leaves its saves, backups and expansion files in place.
 
-Data can be put in place before the first launch: these directories are created
-when the archive is imported, and again whenever the guest asks for one. An obb
-only has to be copied into `android/obb/<package>/`, a save into `files/` or
-`external/files/`.
+## Save backup and restore
 
-The dock has a second import for exactly those two files: an `.obb` or a `.zip`
-picked there is placed by the container itself, and the `.obb` is renamed to the
-version code the game will look up. A `.zip` opened from a file manager opens
-that placement panel directly. Details and the four destinations are in
-[guides/game-data.md](guides/game-data.md).
+Open a game's settings (hold it in the launcher and choose **Settings**) and
+find the **Save data** section:
 
-Without "all files access" the folder cannot be read and the library stays empty
-until the grant is given.
+- **Back up save data** zips the game's `files`, `shared_prefs` and `databases`
+  folders into `/sdcard/bit32/backups/<package>-<timestamp>.zip`.
+- **Restore a backup** lists snapshots newest first. Restoring overwrites files
+  that are in the snapshot and leaves newer files the backup does not know
+  about untouched.
 
-## Permissions
+The zip format and path validation have JVM unit tests in
+`app/src/test/java/dev/armbat/GameDataBackupTest.kt`: traversal entries,
+absolute paths and files outside the three save folders are skipped.
 
-An imported archive is never installed, so its manifest does not belong to any
-installed package. The guest runs under the container's package name and asks the
-platform about itself, and the answer comes from the container's own manifest.
-That is why the manifest declares the union of what ARMv7-era archives ask for:
-network, phone state, location, camera, microphone, Wi-Fi, Bluetooth, storage and
-the rest. A permission the container does not declare cannot be granted to a
-guest at all.
+## Compatibility database
 
-Nothing is asked at startup. Before a guest leaves the launcher, the container
-intersects the archive's permissions with its own, drops the ones it already
-holds, and requests the dangerous remainder in one dialog. The guest cannot ask
-for itself: a permission dialog belongs to a real activity and a real
-`ActivityThread`, so a guest waiting for one would wait forever. Afterwards the
-guest's own `checkPermission` calls see the platform's answer.
+`app/src/main/assets/compatibility.json` is an offline snapshot of Armbat's
+public `comp` issue reports. It contains 236 packages with status, report
+count, device/build metadata and notes. The game **Info** screen reads this
+asset on a background thread and shows the best status plus a short report
+excerpt; packages without a report show "No community compatibility report".
 
-Only the intersection goes into the request. The framework refuses a batch that
-contains a name the package does not declare, and refuses the whole batch with
-it, so a camera permission the container never declared would silently deny the
-phone-state request next to it. Names outside the intersection are logged once
-and stay denied, exactly as for a package that never declared them.
+## Build from source
 
-Storage is the exception. `READ`/`WRITE_EXTERNAL_STORAGE` are capped by target SDK
-on current releases and are answered "denied" to every application, which stops
-an old archive at its own permission screen. The container needs all files access
-anyway, because the library, a game's data and its expansion files live on shared
-storage, so the guest is answered from that grant and the two legacy names are
-not requested at all.
+The full Android build needs the Android SDK, NDK and CMake versions pinned in
+`app/build.gradle.kts`, plus the Dynarmic, Boost and Tracy submodules. CI does
+this automatically in `.github/workflows/build.yml`:
 
-## How it works
-
-Guest Java code runs on the platform's ART. Guest machine code is translated from
-A32 to ARM64 by a JIT built on Dynarmic. There is no emulated Android and no
-virtual disk: the game talks to the real framework, the real GPU driver and the
-real filesystem.
-
-- **One flat 4 GiB arena.** A guest address is a 32-bit offset into it, so
-  fastmem works without translating pointers.
-- **Real bionic userland.** The guest is not run against a re-implementation of
-  libc: `runtime/sysroot` carries the linker, libc, libm, libdl and libstdc++
-  from an official `armeabi-v7a` system image, and the container boots them.
-- **Syscalls** go through `SVC #0`, Linux ARM EABI, dispatch by `r7`.
-- **HLE only where the platform cannot be reused:** JNI, `AAssetManager`, EGL and
-  GLES (forwarded to the host driver), `liblog`, `ANativeWindow`, OpenSLES.
-  Guest libraries importing them get trampolines that trap into the container by
-  symbol name.
-- **Input** is a `MotionEvent` pass-through: the decor view is scaled to the
-  guest surface, and the framework translates window to guest pixels per pointer,
-  keeping id, action index, pressure and time.
-- **ELF32 loader** handles segments, `DT_NEEDED`, `dlopen`/`dlsym`, ARM
-  relocations (`R_ARM_RELATIVE`, `ABS32`, `GLOB_DAT`, `JUMP_SLOT`, `PREL31`) and
-  `DT_INIT_ARRAY`.
-
-A guest that dies leaves a fault report with module-relative offsets, so a crash
-can be read without a second run: see [docs/debugging.md](docs/debugging.md).
-
-## Bypass checks
-
-An archive that ships a protection SDK can be told to leave it alone, per app.
-The switch is the last row of the app card (long-press the icon); the file
-format, the shipped defaults and the limits are described in
-[guides/silence.md](guides/silence.md).
-
-## Known limitations
-
-- 32-bit ARM archives run: `armeabi-v7a` and `armeabi` (ARMv6). `arm64-v8a`
-  games do not need Armbat and are not translated.
-- There are no Google services. A game that needs a Play account, a license check
-  or an online login will not get far; offline archives are the ones that work.
-- Some launchers and engines still fail. Each one is investigated from a log
-  rather than worked around per package.
-
-## Build requirements
-
-JDK 21, Android SDK with NDK 29.0.13113456 and CMake 3.31.6, Python 3.8+. NDK and
-build-tools versions are pinned in `app/build.gradle.kts`; Gradle finds them
-through the SDK.
-
-## Build
-
-Submodules are required: Dynarmic (a fork) and Boost. The guest bionic sysroot
-is generated from the official Android 7.0 system image, so only the first
-build pays for the download.
-
-```bash
-git clone https://github.com/dima-xd/armbat.git
-cd armbat
-git submodule update --init
-runtime/sysroot/tools/fetch-sysroot.sh   # Windows: pwsh runtime/sysroot/tools/fetch-sysroot.ps1
-
-./gradlew :app:assembleRelease
+```sh
+git clone --recurse-submodules https://github.com/CQQN-Spark/bit32.git
+cd bit32
+./gradlew :app:testDebugUnitTest :app:assembleRelease
 ```
 
-The APK is written to `app/build/outputs/apk/release/app-release.apk`. Set
-`versionCode`/`versionName` in `app/build.gradle.kts`; the runtime reports the
-same number in its first log line, there is no second copy in C++.
+Release signing uses the repository secrets `ANDROID_KEYSTORE_BASE64`,
+`KEYSTORE_PASSWORD`, `KEYSTORE_ALIAS` and `KEY_PASSWORD`. Without them a
+throwaway key is generated for testing only.
 
-### CLI build
+### Project layout
 
-The self-test suites are cross-compiled and meant to run on the device:
-
-```bash
-export ANDROID_NDK_ROOT=<sdk>/ndk/29.0.13113456
-export ARMBAT_NINJA=<sdk>/cmake/3.31.6/bin/ninja
-cmake --preset arm64
-cmake --build --preset arm64
+```text
+app/src/main/java/dev/armbat/    Kotlin launcher, guest runtime glue, Bit32 features
+app/src/main/assets/             bundled compatibility database
+app/src/main/res/                classic launcher resources, strings, Bit32 icon
+runtime/                         native ARM32 emulation and guest container
+third_party/                     Dynarmic and its vendored dependencies
+platform/                        guest NativeActivity shim compiled separately
+tests/                           native tests
 ```
 
-The binaries land in `build/arm64/tests/`. The suites and their fixtures (guest
-libraries, test APKs, libc++) are not part of the APK build. To get the in-app
-`Native.runSelfTest` entry point, configure with `-DARMBAT_SELFTEST_IN_APK=ON`.
+## Credits and license
 
-## Repository layout
+Bit32 is a fork of **Armbat** by dima-xd and contributors:
+[dima-xd/armbat](https://github.com/dima-xd/armbat). Armbat and Bit32 are
+licensed under the Apache License, Version 2.0; see [LICENSE](LICENSE) and
+[NOTICE](NOTICE) for the preserved upstream notices and bundled third-party
+licenses. Bit32 is an independent fork and is not affiliated with the upstream
+project.
 
-```
-app/                  Kotlin/Compose UI and the launcher that owns the window,
-                      EGL surface, input and orientation
-platform/             android.app.NativeActivity compiled and dexed for the guest
-runtime/
-  include/armbat/     public headers: arena, A32Machine, loader, reports
-  src/bionic/         start-up stack and the kuser helper page
-  src/cpu/            arena and the Dynarmic wrapper
-  src/heap/           guest malloc/free/calloc/realloc
-  src/hle/            host implementations of platform imports
-  src/kernel/         Linux ARM syscalls and guest memory
-  src/loader/         ELF32: segments, dynamic section, relocations, dlopen
-  src/jni/            JNI bridge and the Java-facing entry points
-  src/runtime/        container, threads, watchdog, crash handler
-  src/selftest/       JIT and loader suites
-  sysroot/            sysroot generator, checksums and license; the binaries are generated
-tests/guest/          ARMv7 test program, native test libraries, baseline
-tools/                generators, log analysis, APK packaging
-third_party/          dynarmic and boost submodules
-```
-
-## Dynarmic fork
-
-The JIT fixes (FPSR at run boundaries, whole-register `VLD1`/`VST1`, `VADDHN`,
-and others) live as commits in `https://github.com/dima-xd/dynarmic`, pulled in as
-the `third_party/dynarmic` submodule.
-
-## Guest sysroot provenance
-
-`runtime/sysroot` contains no binaries. `runtime/sysroot/tools/fetch-sysroot.sh`
-installs the official Android 7.0 `armeabi-v7a` system image
-`system-images;android-24;default;armeabi-v7a` through the Android SDK manager,
-checks that it is revision 7 (package `armeabi-v7a-24_r07.zip`, SHA-1
-`3454546b4eed2d6c3dd06d47757d6da9f4176033`), and extracts `linker`, `libc`,
-`libm`, `libdl`, `libc++`, `libstdc++`, `libz` and `libcutils` with `debugfs`.
-`runtime/sysroot/CHECKSUMS.txt` pins every extracted file, so the script fails
-if Google ships a different image. The F-Droid recipe runs the same script in
-`prebuild`; a local build runs it once. All of it is AOSP bionic under
-Apache-2.0; see `NOTICE`.
-
-Building these libraries from AOSP sources for `armeabi-v7a` API 24 is the
-planned next step. Until then the pinned official image is the source of truth,
-and no binary in this repository comes from anywhere else.
-
-## Support
-
-Armbat is developed in spare time. If it is useful to you:
-
-- Monthly subscription: [boosty.to/dev.armbat](https://boosty.to/dev.armbat)
-- One-time donation: [dalink.to/dimaxddd](https://dalink.to/dimaxddd)
-- Other ways to support: [abuchi.lol/support](https://abuchi.lol/support)
-
-## Community
-
-- Website: [armbat.arcueid.space](https://armbat.arcueid.space/)
-- Discord: [discord.gg/dSpQ7XamWT](https://discord.gg/dSpQ7XamWT)
-- Bugs and game reports: [issues](https://github.com/dima-xd/armbat/issues)
-
-When a game fails, attach the log from `/sdcard/armbat/logs/`. It already contains
-module-relative offsets, so it can be read without the exact APK.
-
-## License
-
-Armbat is licensed under the Apache License, Version 2.0; see `LICENSE`.
-
-Bundled components keep their own terms: Dynarmic is 0BSD, Boost comes from
-`Vita3K/ext-boost` (BSL-1.0), and the generated `runtime/sysroot` is AOSP bionic
-(Apache-2.0), copied byte for byte from the Android 7.0 `armeabi-v7a` system
-image. The remaining submodules are pinned to commits; `NOTICE` lists them.
+Upstream documentation is still useful for native runtime details, but paths
+and package names in this fork are `/sdcard/bit32` and `com.bit32`. The original
+Chinese README is kept as [README.zh.md](README.zh.md) with updated paths.

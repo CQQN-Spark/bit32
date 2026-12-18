@@ -60,7 +60,7 @@ open class GuestService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val notification = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_guest)
-            .setContentTitle("Armbat")
+            .setContentTitle("Bit32")
             .setContentText(getString(R.string.guest_notification_text))
             .setOngoing(true)
             .setShowWhen(false)
@@ -149,7 +149,7 @@ open class GuestService : Service() {
             } catch (error: IllegalStateException) {
                 // Starting a foreground service from the background is refused;
                 // the guest runs anyway, it just loses the protection.
-                ArmbatLog.w("Armbat", "guest service not started: ${error.message}")
+                ArmbatLog.w("Bit32", "guest service not started: ${error.message}")
                 false
             }
         }

@@ -19,12 +19,12 @@
     <string name="about">परिचय</string>
     <string name="theme">थीम</string>
     <string name="wallpaper">वॉलपेपर</string>
-    <string name="theme_original">Armbat Original</string>
-    <string name="theme_original_summary">Armbat का मूल रूप</string>
+    <string name="theme_original">Bit32 Original</string>
+    <string name="theme_original_summary">Bit32 का मूल रूप</string>
     <string name="theme_kitkat">Android 4.4 KitKat</string>
     <string name="theme_kitkat_summary">Android 4.4 का मूल Holo रूप</string>
     <string name="wallpaper_picker_title">वॉलपेपर</string>
-    <string name="wallpaper_armbat">Armbat</string>
+    <string name="wallpaper_armbat">Bit32</string>
     <string name="wallpaper_kitkat">KitKat</string>
     <string name="wallpaper_custom">कस्टम छवि</string>
     <string name="wallpaper_set">वॉलपेपर सेट करें</string>
@@ -70,7 +70,7 @@
     <string name="ok">ठीक है</string>
     <string name="error_permission">READ_PHONE_STATE अनुमति अस्वीकृत</string>
     <string name="storage_access_title">फ़ाइलों तक पहुँच</string>
-    <string name="storage_access_detail">/sdcard/armbat इस्तेमाल करने के लिए सभी फ़ाइलों तक पहुँच दें।</string>
+    <string name="storage_access_detail">/sdcard/bit32 इस्तेमाल करने के लिए सभी फ़ाइलों तक पहुँच दें।</string>
     <string name="error_no_activity">मैनिफ़ेस्ट में कोई गतिविधि नहीं</string>
     <string name="error_no_dex">APK में classes.dex नहीं है</string>
     <string name="error_not_activity">%1$s कोई गतिविधि नहीं है</string>
@@ -139,7 +139,7 @@
     <string name="update_now">अपडेट करें</string>
     <string name="update_later">बाद में</string>
     <string name="install_permission_title">अपडेट इंस्टॉल करने की अनुमति दें</string>
-    <string name="install_permission_detail">सिस्टम सेटिंग्स में Armbat को अज्ञात ऐप इंस्टॉल करने की अनुमति दें, फिर दोबारा अपडेट करें चुनें।</string>
+    <string name="install_permission_detail">सिस्टम सेटिंग्स में Bit32 को अज्ञात ऐप इंस्टॉल करने की अनुमति दें, फिर दोबारा अपडेट करें चुनें।</string>
     <string name="silence">जाँच से बचें</string>
     <string name="silence_state_default">डिफ़ॉल्ट</string>
     <string name="silence_state_edited">अपनी फ़ाइल</string>

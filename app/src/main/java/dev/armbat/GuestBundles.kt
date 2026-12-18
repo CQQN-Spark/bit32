@@ -34,7 +34,7 @@ import java.util.zip.ZipFile
  */
 object GuestBundles {
 
-    private const val TAG = "Armbat"
+    private const val TAG = "Bit32"
 
     private const val MANIFEST = "assets/bundle_file_list.json"
 

@@ -127,11 +127,11 @@ object Updates {
         val channel = channel(context)
         val result = withContext(Dispatchers.IO) {
             runCatching { query(channel) }.getOrElse { error ->
-                ArmbatLog.w("Armbat", "update check failed: ${error.message}")
+                ArmbatLog.w("Bit32", "update check failed: ${error.message}")
                 Status.Failed(error.message ?: error.javaClass.simpleName)
             }
         }
-        ArmbatLog.i("Armbat", "update check: $channel -> $result")
+        ArmbatLog.i("Bit32", "update check: $channel -> $result")
         // A check that outlived the channel it was started for must not answer
         // the next channel's question.
         if (channel(context) == channel) {
@@ -242,7 +242,7 @@ object Updates {
             .setData(Uri.parse("package:${BuildConfig.APPLICATION_ID}"))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { context.startActivity(intent) }.onFailure {
-            ArmbatLog.w("Armbat", "no unknown-sources screen: ${it.message}")
+            ArmbatLog.w("Bit32", "no unknown-sources screen: ${it.message}")
         }
     }
 
@@ -350,7 +350,7 @@ object Updates {
             readTimeout = TIMEOUT_MS
             instanceFollowRedirects = true
             // GitHub answers a request without a user agent with 403.
-            setRequestProperty("User-Agent", "Armbat/${BuildConfig.VERSION_NAME}")
+            setRequestProperty("User-Agent", "Bit32/${BuildConfig.VERSION_NAME}")
             if (api) {
                 setRequestProperty("Accept", "application/vnd.github+json")
             }

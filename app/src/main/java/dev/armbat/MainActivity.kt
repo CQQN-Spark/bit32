@@ -48,6 +48,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.Locale
 
 /**
  * The launcher: imported archives on a page grid, a dock, and the three soft
@@ -72,6 +73,7 @@ class MainActivity : ComponentActivity() {
         data class SilenceEdit(val app: ApkInfo, val back: Screen = Details(app)) : Screen
         data object About : Screen
         data object Apps : Screen
+        data object Logs : Screen
     }
 
     private lateinit var guest: GuestLauncher
@@ -196,7 +198,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        ArmbatLog.i("Armbat", "host resume")
+        ArmbatLog.i("Bit32", "host resume")
         storageReady = GuestStorage.isAvailable()
         guest.resume()
         keepScreenOn()
@@ -235,7 +237,7 @@ class MainActivity : ComponentActivity() {
         // stops its engine on every one of them. The line makes the difference
         // between "the archive froze" and "the archive was paused" readable in
         // a log that otherwise only carries the archive's own output.
-        ArmbatLog.i("Armbat", "host pause")
+        ArmbatLog.i("Bit32", "host pause")
         guest.pause()
         super.onPause()
     }
@@ -246,7 +248,7 @@ class MainActivity : ComponentActivity() {
      * real focus is recorded next to the pause the container synthesises.
      */
     override fun onWindowFocusChanged(hasFocus: Boolean) {
-        ArmbatLog.i("Armbat", "host focus: $hasFocus")
+        ArmbatLog.i("Bit32", "host focus: $hasFocus")
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) hideSystemNav()
     }
@@ -288,7 +290,7 @@ class MainActivity : ComponentActivity() {
         // The window is going away for good: whatever the guest built dies with
         // the process, so this is the last point at which the log can say the
         // app was closed rather than crashed.
-        ArmbatLog.i("Armbat", "host destroy")
+        ArmbatLog.i("Bit32", "host destroy")
         guest.destroy()
         super.onDestroy()
     }
@@ -389,7 +391,7 @@ class MainActivity : ComponentActivity() {
             showLibrary()
             return
         }
-        ArmbatLog.i("Armbat", "guest closed from the notification")
+        ArmbatLog.i("Bit32", "guest closed from the notification")
         ArmbatLog.flush()
         // The process ends here once a world was loaded; the shell below is what
         // a session that never got that far falls back to.
@@ -404,6 +406,11 @@ class MainActivity : ComponentActivity() {
         var themeId by remember { mutableStateOf(UiCustomization.themeId(context)) }
         var wallpaperChoice by remember { mutableStateOf(UiCustomization.wallpaper(context)) }
         var apps by remember { mutableStateOf<List<ApkInfo>>(emptyList()) }
+        var favorites by remember { mutableStateOf(GamePrefs.favorites(context)) }
+        var libraryFilter by remember { mutableStateOf(LibraryFilter.ALL) }
+        var librarySort by remember { mutableStateOf(LibrarySort.RECENT) }
+        var resumeTick by remember { mutableStateOf(0) }
+        var importProgress by remember { mutableStateOf("") }
         var screen by remember { mutableStateOf<Screen>(Screen.Home) }
         var query by remember { mutableStateOf("") }
         var busy by remember { mutableStateOf(false) }
@@ -449,7 +456,9 @@ class MainActivity : ComponentActivity() {
 
         suspend fun refresh() {
             apps = withContext(Dispatchers.IO) { library.read() }
-            ArmbatLog.i("Armbat", "library: ${apps.size} apk")
+            favorites = GamePrefs.favorites(context)
+            resumeTick += 1
+            ArmbatLog.i("Bit32", "library: ${apps.size} apk")
             library.warm(apps)
         }
 
@@ -558,6 +567,8 @@ class MainActivity : ComponentActivity() {
             if (running != null) {
                 return
             }
+            GamePrefs.recordLaunch(this@MainActivity, app.packageName)
+            resumeTick += 1
             // Standalone: the archive gets an activity and a task of its own
             // (see GuestActivity). The library stays behind in its own task, so
             // no shell of it is on screen under the guest.
@@ -596,6 +607,13 @@ class MainActivity : ComponentActivity() {
 
         fun run(app: ApkInfo) {
             if (!requireStorage()) {
+                return
+            }
+            if (app.isArm64Only) {
+                notice = Notice(
+                    context.getString(R.string.error_arm64_only_title),
+                    context.getString(R.string.error_arm64_only_detail, app.label),
+                )
                 return
             }
             val missing = missingPermissions(app.path)
@@ -638,7 +656,7 @@ class MainActivity : ComponentActivity() {
             // denied optional permission into an application that never runs.
             val denied = granted.filterValues { !it }.keys
             if (denied.isNotEmpty()) {
-                ArmbatLog.i("Armbat", "permissions denied: $denied")
+                ArmbatLog.i("Bit32", "permissions denied: $denied")
             }
             startGuest(app)
         }
@@ -675,8 +693,11 @@ class MainActivity : ComponentActivity() {
 
         // The install permission is granted on a system screen, so the only
         // thing that tells this activity the answer changed is its own resume.
+        // Returning from a standalone guest also needs a fresh play history for
+        // the "Played" sort and the counts on the info screen.
         DisposableEffect(Unit) {
             onResumed = {
+                resumeTick += 1
                 if (pendingInstall != null && Updates.canInstall(this@MainActivity)) {
                     scope.launch { resumeInstall() }
                 }
@@ -687,31 +708,88 @@ class MainActivity : ComponentActivity() {
         // One import path for both the file picker and an APK opened from
         // outside the container, so a tap on an archive behaves the same way
         // wherever it happens.
-        suspend fun importArchive(uri: android.net.Uri) {
-            if (!requireStorage()) {
+        suspend fun importArchives(uris: List<Uri>) {
+            if (uris.isEmpty() || !requireStorage()) {
                 return
             }
             busy = true
-            val result = withContext(Dispatchers.IO) { library.import(uri) }
-            busy = false
-            when (result) {
-                is Library.Import.Added -> {
-                    screen = Screen.Home
-                    refresh()
+            var added = 0
+            var duplicates = 0
+            var unreadable = 0
+            var single: Library.Import? = null
+            try {
+                for ((index, uri) in uris.withIndex()) {
+                    importProgress = if (uris.size > 1) {
+                        context.getString(R.string.importing_progress, index + 1, uris.size)
+                    } else {
+                        ""
+                    }
+                    val result = withContext(Dispatchers.IO) {
+                        try {
+                            library.import(uri)
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (error: Throwable) {
+                            Library.Import.Unreadable
+                        }
+                    }
+                    if (uris.size == 1) {
+                        single = result
+                    }
+                    when (result) {
+                        is Library.Import.Added -> added += 1
+                        is Library.Import.Duplicate -> duplicates += 1
+                        Library.Import.Unreadable -> unreadable += 1
+                    }
                 }
-
-                is Library.Import.Duplicate -> notice = Notice(
-                    title = context.getString(R.string.error_already_added),
-                    text = context.getString(
-                        R.string.error_already_added_detail,
-                        result.app.label,
-                    ),
-                )
-
-                Library.Import.Unreadable -> notice = Notice(
-                    title = context.getString(R.string.error_read_apk),
-                )
+            } finally {
+                importProgress = ""
+                busy = false
             }
+            if (uris.size == 1) {
+                when (val result = single) {
+                    is Library.Import.Added -> {
+                        screen = Screen.Home
+                        refresh()
+                    }
+
+                    is Library.Import.Duplicate -> notice = Notice(
+                        title = context.getString(R.string.error_already_added),
+                        text = context.getString(
+                            R.string.error_already_added_detail,
+                            result.app.label,
+                        ),
+                    )
+
+                    Library.Import.Unreadable -> notice = Notice(
+                        title = context.getString(R.string.error_read_apk),
+                    )
+
+                    null -> Unit
+                }
+                return
+            }
+            if (added > 0) {
+                screen = Screen.Home
+                refresh()
+            }
+            val parts = mutableListOf<String>()
+            if (added > 0) {
+                parts += context.getString(R.string.import_batch_summary, added)
+            }
+            if (duplicates > 0 || unreadable > 0) {
+                parts += context.getString(R.string.import_batch_skipped, duplicates, unreadable)
+            }
+            notice = Notice(
+                title = context.getString(R.string.import_batch_title),
+                text = parts.joinToString(" ").ifEmpty { null },
+            )
+        }
+
+        fun toggleFavorite(app: ApkInfo) {
+            val next = !favorites.contains(app.packageName)
+            GamePrefs.setFavorite(this@MainActivity, app.packageName, next)
+            favorites = if (next) favorites + app.packageName else favorites - app.packageName
         }
 
         /**
@@ -918,9 +996,12 @@ class MainActivity : ComponentActivity() {
             ActivityResultContracts.OpenMultipleDocuments(),
         ) { uris -> importData(uris) }
 
-        val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri == null) return@rememberLauncherForActivityResult
-            scope.launch { importArchive(uri) }
+        val picker = rememberLauncherForActivityResult(
+            ActivityResultContracts.OpenMultipleDocuments(),
+        ) { uris ->
+            if (uris.isNotEmpty()) {
+                scope.launch { importArchives(uris) }
+            }
         }
 
         // An archive opened from a file manager arrives as a VIEW intent with a
@@ -936,27 +1017,56 @@ class MainActivity : ComponentActivity() {
             if (GuestData.isCacheArchive(context, uri)) {
                 importData(listOf(uri))
             } else {
-                importArchive(uri)
+                importArchives(listOf(uri))
             }
             pendingImport = null
         }
 
         val filtering = query.isNotBlank()
-        val visible = remember(apps, query) {
-            if (!filtering) {
-                apps
-            } else {
-                apps.filter {
-                    it.label.contains(query, ignoreCase = true) ||
-                        it.packageName.contains(query, ignoreCase = true)
-                }
+        val ordered = remember(apps, librarySort, resumeTick) {
+            when (librarySort) {
+                LibrarySort.RECENT -> apps
+                LibrarySort.NAME -> apps.sortedWith(
+                    compareBy<ApkInfo> { it.label.lowercase(Locale.getDefault()) }
+                        .thenBy { it.packageName },
+                )
+                LibrarySort.PLAYED -> apps.sortedWith(
+                    compareByDescending<ApkInfo> { GamePrefs.lastPlayed(context, it.packageName) }
+                        .thenBy { it.label.lowercase(Locale.getDefault()) },
+                )
             }
+        }
+        val visible = remember(ordered, query, filtering, favorites, libraryFilter) {
+            ordered.filter { app ->
+                val matchesQuery = !filtering ||
+                    app.label.contains(query, ignoreCase = true) ||
+                    app.packageName.contains(query, ignoreCase = true)
+                val matchesFilter = when (libraryFilter) {
+                    LibraryFilter.ALL -> true
+                    LibraryFilter.FAVORITES -> favorites.contains(app.packageName)
+                    LibraryFilter.ARM32 -> app.hasArm32
+                    LibraryFilter.UNSUPPORTED -> app.isArm64Only
+                }
+                matchesQuery && matchesFilter
+            }
+        }
+        val emptyMessage = if (filtering) {
+            context.getString(R.string.empty_filtered_search)
+        } else {
+            context.getString(
+                when (libraryFilter) {
+                    LibraryFilter.ALL -> R.string.empty_hint
+                    LibraryFilter.FAVORITES -> R.string.empty_filtered_favorites
+                    LibraryFilter.ARM32 -> R.string.empty_filtered_arm32
+                    LibraryFilter.UNSUPPORTED -> R.string.empty_filtered_unsupported
+                },
+            )
         }
 
         BackHandler(enabled = screen != Screen.Home) {
             screen = when (val current = screen) {
                 is Screen.SilenceEdit -> current.back
-                Screen.Themes, Screen.Wallpapers -> Screen.Settings
+                Screen.Themes, Screen.Wallpapers, Screen.Logs -> Screen.Settings
                 else -> Screen.Home
             }
         }
@@ -982,9 +1092,17 @@ class MainActivity : ComponentActivity() {
                             filtering = filtering,
                             query = query,
                             onQueryChange = { query = it },
+                            favorites = favorites,
+                            filter = libraryFilter,
+                            onFilter = { libraryFilter = it },
+                            sort = librarySort,
+                            onSort = { librarySort = it },
                             running = running,
                             busy = busy,
+                            busyMessage = importProgress,
                             message = launchError,
+                            libraryEmpty = apps.isEmpty(),
+                            emptyMessage = emptyMessage,
                             onLaunch = { run(it) },
                             onMenu = { app, anchor ->
                                 menuAnchor = anchor
@@ -1074,9 +1192,12 @@ class MainActivity : ComponentActivity() {
                                 scope.launch { checkUpdates(manual = true) }
                             },
                             onCheckUpdates = { scope.launch { checkUpdates(manual = true) } },
+                            onLogs = { screen = Screen.Logs },
                             onAbout = { screen = Screen.About },
                             onBack = { screen = Screen.Home },
                         )
+
+                        Screen.Logs -> LogsScreen(onBack = { screen = Screen.Settings })
 
                         is Screen.SilenceEdit -> SilenceEditorScreen(
                             packageName = current.app.packageName,
@@ -1092,7 +1213,8 @@ class MainActivity : ComponentActivity() {
                         )
 
                         Screen.Apps -> AppsScreen(
-                            apps = apps,
+                            apps = ordered,
+                            favorites = favorites,
                             running = running,
                             onLaunch = { run(it) },
                             onMenu = { app, anchor ->
@@ -1128,6 +1250,8 @@ class MainActivity : ComponentActivity() {
                         AppContextMenu(
                             app = app,
                             anchor = menuAnchor,
+                            favorite = favorites.contains(app.packageName),
+                            onFavorite = { toggleFavorite(app) },
                             onInfo = { screen = Screen.Details(app) },
                             onSettings = { screen = Screen.PackageSettings(app) },
                             onShortcut = { pinShortcut(app) },
@@ -1210,7 +1334,7 @@ class MainActivity : ComponentActivity() {
                     onBack = {
                         when (screen) {
                             Screen.Home -> finish()
-                            Screen.Themes, Screen.Wallpapers -> screen = Screen.Settings
+                            Screen.Themes, Screen.Wallpapers, Screen.Logs -> screen = Screen.Settings
                             else -> screen = Screen.Home
                         }
                     },

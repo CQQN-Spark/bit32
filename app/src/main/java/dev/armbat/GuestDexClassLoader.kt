@@ -47,11 +47,11 @@ internal object GuestDexRuntime {
 
     fun stageDexPath(dexPath: String): String {
         val context = hostContext
-            ?: throw IllegalStateException("Armbat DEX runtime was not initialized")
+            ?: throw IllegalStateException("Bit32 DEX runtime was not initialized")
         val entries = dexPath.split(File.pathSeparatorChar)
         val root = File(context.codeCacheDir, "guest-dex")
         if (!root.isDirectory && !root.mkdirs() && !root.isDirectory) {
-            throw IOException("Cannot create Armbat DEX cache: ${root.absolutePath}")
+            throw IOException("Cannot create Bit32 DEX cache: ${root.absolutePath}")
         }
         return synchronized(lock) {
             entries.joinToString(File.pathSeparator) { entry ->
@@ -106,7 +106,7 @@ internal object GuestDexRuntime {
             // above, then repair its mode before allowing ART to open it.
             requireReadOnly(destination)
             ArmbatLog.i(
-                "Armbat",
+                "Bit32",
                 "staged dynamic dex: ${source.absolutePath} -> ${destination.absolutePath}",
             )
             return destination

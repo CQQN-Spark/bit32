@@ -19,12 +19,12 @@
     <string name="about">Acerca de</string>
     <string name="theme">Tema</string>
     <string name="wallpaper">Fondo de pantalla</string>
-    <string name="theme_original">Armbat Original</string>
-    <string name="theme_original_summary">El aspecto original de Armbat</string>
+    <string name="theme_original">Bit32 Original</string>
+    <string name="theme_original_summary">El aspecto original de Bit32</string>
     <string name="theme_kitkat">Android 4.4 KitKat</string>
     <string name="theme_kitkat_summary">Holo original de Android 4.4</string>
     <string name="wallpaper_picker_title">Fondos de pantalla</string>
-    <string name="wallpaper_armbat">Armbat</string>
+    <string name="wallpaper_armbat">Bit32</string>
     <string name="wallpaper_kitkat">KitKat</string>
     <string name="wallpaper_custom">Imagen personalizada</string>
     <string name="wallpaper_set">ESTABLECER FONDO</string>
@@ -70,7 +70,7 @@
     <string name="ok">ACEPTAR</string>
     <string name="error_permission">Permiso READ_PHONE_STATE denegado</string>
     <string name="storage_access_title">Acceso a archivos</string>
-    <string name="storage_access_detail">Permite el acceso a todos los archivos para que el contenedor use /sdcard/armbat.</string>
+    <string name="storage_access_detail">Permite el acceso a todos los archivos para que el contenedor use /sdcard/bit32.</string>
     <string name="error_no_activity">No hay actividad en el manifiesto</string>
     <string name="error_no_dex">No hay classes.dex en el APK</string>
     <string name="error_not_activity">%1$s no es una actividad</string>
@@ -140,7 +140,7 @@
     <string name="update_now">ACTUALIZAR</string>
     <string name="update_later">MÁS TARDE</string>
     <string name="install_permission_title">Permite instalar actualizaciones</string>
-    <string name="install_permission_detail">Permite que Armbat instale aplicaciones desconocidas en los ajustes del sistema y vuelve a pulsar ACTUALIZAR.</string>
+    <string name="install_permission_detail">Permite que Bit32 instale aplicaciones desconocidas en los ajustes del sistema y vuelve a pulsar ACTUALIZAR.</string>
     <string name="silence">Evitar comprobaciones</string>
     <string name="silence_state_default">Predeterminado</string>
     <string name="silence_state_edited">Archivo propio</string>

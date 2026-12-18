@@ -94,7 +94,7 @@ shown and edited by the same editor as user entries.
 
 ## Where the entries are kept
 
-The editor writes `/sdcard/armbat/silence/<package>` for each package it
+The editor writes `/sdcard/bit32/silence/<package>` for each package it
 changes. The app card is the only place where these entries are seen and
 changed.
 

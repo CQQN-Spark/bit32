@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Armbat</string>
+    <string name="app_name">Bit32</string>
 
     <string name="search_hint">搜索</string>
     <string name="empty_title">没有应用</string>
@@ -21,12 +21,12 @@
     <string name="about">关于</string>
     <string name="theme">主题</string>
     <string name="wallpaper">壁纸</string>
-    <string name="theme_original">Armbat Original</string>
-    <string name="theme_original_summary">Armbat 原始外观</string>
+    <string name="theme_original">Bit32 Original</string>
+    <string name="theme_original_summary">Bit32 原始外观</string>
     <string name="theme_kitkat">Android 4.4 KitKat</string>
     <string name="theme_kitkat_summary">Android 4.4 原生 Holo 风格</string>
     <string name="wallpaper_picker_title">壁纸</string>
-    <string name="wallpaper_armbat">Armbat</string>
+    <string name="wallpaper_armbat">Bit32</string>
     <string name="wallpaper_kitkat">KitKat</string>
     <string name="wallpaper_custom">自定义图片</string>
     <string name="wallpaper_set">设置壁纸</string>
@@ -72,7 +72,7 @@
     <string name="ok">确定</string>
     <string name="error_permission">READ_PHONE_STATE 权限被拒绝</string>
     <string name="storage_access_title">文件访问权限</string>
-    <string name="storage_access_detail">请允许访问所有文件，以便容器使用 /sdcard/armbat。</string>
+    <string name="storage_access_detail">请允许访问所有文件，以便容器使用 /sdcard/bit32。</string>
     <string name="error_no_activity">清单中没有 Activity</string>
     <string name="error_no_dex">APK 中没有 classes.dex</string>
     <string name="error_not_activity">%1$s 不是 Activity</string>
@@ -141,7 +141,7 @@
     <string name="update_now">更新</string>
     <string name="update_later">稍后</string>
     <string name="install_permission_title">允许安装更新</string>
-    <string name="install_permission_detail">请在系统设置中允许 Armbat 安装未知应用，然后再次点按“更新”。</string>
+    <string name="install_permission_detail">请在系统设置中允许 Bit32 安装未知应用，然后再次点按“更新”。</string>
     <string name="silence">绕过校验</string>
     <string name="silence_state_default">默认</string>
     <string name="silence_state_edited">自有文件</string>

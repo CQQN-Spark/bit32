@@ -46,12 +46,12 @@ class ArmbatApp : Application() {
                     frames.any { it.className == "java.lang.Shutdown" }
                 }
                 if (exiting.isEmpty()) {
-                    ArmbatLog.i("Armbat", "host exit: no Java caller")
+                    ArmbatLog.i("Bit32", "host exit: no Java caller")
                 }
                 for ((thread, frames) in exiting) {
                     val callers = frames.take(8)
                         .joinToString(" ") { "${it.className}.${it.methodName}" }
-                    ArmbatLog.i("Armbat", "host exit: ${thread.name} -> $callers")
+                    ArmbatLog.i("Bit32", "host exit: ${thread.name} -> $callers")
                 }
             }
             ArmbatLog.flush()

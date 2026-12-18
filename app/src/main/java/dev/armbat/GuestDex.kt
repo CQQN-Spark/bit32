@@ -375,13 +375,13 @@ object GuestDex {
                 ) + HTTP_CONNECTION_CLASSES,
             )
         ) {
-            ArmbatLog.i("Armbat", "dex paths: ${file.name} unchanged")
+            ArmbatLog.i("Bit32", "dex paths: ${file.name} unchanged")
             return
         }
         val dex: DexFile = try {
             loadDex(file)
         } catch (error: Exception) {
-            ArmbatLog.w("Armbat", "dex ${file.name} not readable: $error")
+            ArmbatLog.w("Bit32", "dex ${file.name} not readable: $error")
             return
         }
         // A repackaged archive can carry operands that point past the end of a
@@ -585,7 +585,7 @@ object GuestDex {
         }
         val broken = if (brokenReferences.isEmpty()) "" else
             ", ${brokenReferences.size} broken references stubbed"
-        ArmbatLog.i("Armbat", "dex paths: ${file.name} rewritten$broken")
+        ArmbatLog.i("Bit32", "dex paths: ${file.name} rewritten$broken")
     }
 
     /**
@@ -609,7 +609,7 @@ object GuestDex {
             field.set(dex, CachingStringSection(section))
         } catch (error: Throwable) {
             // A dexlib2 that renamed or removed the field: rewrite anyway, slower.
-            ArmbatLog.w("Armbat", "dex ${file.name}: strings uncached (${error.message})")
+            ArmbatLog.w("Bit32", "dex ${file.name}: strings uncached (${error.message})")
         }
         return dex
     }

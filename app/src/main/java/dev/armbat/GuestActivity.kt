@@ -393,7 +393,7 @@ class GuestActivity : ComponentActivity() {
     }
 
     companion object {
-        private const val TAG = "Armbat"
+        private const val TAG = "Bit32"
         private const val EXTRA_ARCHIVE = "archive"
         private const val EXTRA_LABEL = "label"
         private const val EXTRA_ICON = "icon"

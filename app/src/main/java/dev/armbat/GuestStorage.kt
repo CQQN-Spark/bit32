@@ -18,9 +18,10 @@ import androidx.core.net.toUri
  * copying it out. The layout mirrors what an installed application has, one
  * level below the container's own folder:
  *
- *     armbat/<name>.apk
- *     armbat/android/data/<package>/{files,cache,databases,shared_prefs}
- *     armbat/android/obb/<package>
+ *     bit32/<name>.apk
+ *     bit32/android/data/<package>/{files,cache,databases,shared_prefs}
+ *     bit32/android/obb/<package>
+ *     bit32/backups/<package>-<timestamp>.zip
  *
  * The shared storage is only reachable with "all files access": since Android
  * 11 an application cannot read an arbitrary folder on /sdcard without it.
@@ -30,7 +31,7 @@ import androidx.core.net.toUri
 object GuestStorage {
 
     /** The folder under the shared storage root. */
-    private const val FOLDER = "armbat"
+    private const val FOLDER = "bit32"
 
     /** Shared storage root, e.g. /storage/emulated/0. */
     @Suppress("DEPRECATION")

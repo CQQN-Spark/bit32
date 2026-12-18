@@ -222,7 +222,7 @@ object ApkResources {
     /** The virtual screen a guest draws into, in its own pixels and density. */
     data class Screen(val width: Int, val height: Int, val densityDpi: Int)
 
-    private const val TAG = "Armbat"
+    private const val TAG = "Bit32"
     private const val COMPAT_SCALING_REQUIRED = 1
     private const val COMPAT_NEVER_NEEDS_COMPAT = 4
     private const val DENSITY_STANDARD = 160

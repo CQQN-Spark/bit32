@@ -6,13 +6,13 @@
 [![Android](https://img.shields.io/badge/Android-12%2B%20%C2%B7%20arm64--v8a-3DDC84?logo=android&logoColor=white)](#设备要求)
 [![Stars](https://img.shields.io/github/stars/dima-xd/armbat?label=stars)](https://github.com/dima-xd/armbat/stargazers)
 
-# Armbat
+# Bit32
 
-Armbat 让 32 位 ARM 的 Android 游戏运行在已经不支持它们的手机上。导入 APK，点一下，
+Bit32 让 32 位 ARM 的 Android 游戏运行在已经不支持它们的手机上。导入 APK，点一下，
 开玩。不需要 root，不需要重新打包，也不需要装第二个 Android。
 
 最近几年出厂的很多手机彻底取消了 32 位 ABI：`armeabi-v7a` 的 APK 根本装不上，Play 会
-直接说游戏与设备不兼容。Armbat 给这些归档一个运行的地方。经过它的游戏仍然只是文件夹里
+直接说游戏与设备不兼容。Bit32 给这些归档一个运行的地方。经过它的游戏仍然只是文件夹里
 的一个文件，用任何文件管理器都能打开，不会被修改，也不会被安装。
 
 ## 下载
@@ -33,7 +33,7 @@ Armbat 让 32 位 ARM 的 Android 游戏运行在已经不支持它们的手机�
   多点触控和仍有 32 位支持的设备上表现一致。
 - 运动传感器可用。
 - 音频经 OpenSLES 输出。
-- 存档、设置和扩展文件都在 `/sdcard/armbat/` 下，可以在首次启动前放入存档，也可以随时
+- 存档、设置和扩展文件都在 `/sdcard/bit32/` 下，可以在首次启动前放入存档，也可以随时
   备份出来。
 - 带保护 SDK、拒绝自身运行环境的游戏，可以按应用关掉这套检查
   （[guides/silence.md](guides/silence.md)）。
@@ -67,19 +67,19 @@ Armbat 让 32 位 ARM 的 Android 游戏运行在已经不支持它们的手机�
 1. 从 [releases](https://github.com/dima-xd/armbat/releases/latest) 下载 APK 并安装，
    允许来自该来源的安装。
 2. 应用请求时授予“所有文件访问权限”。没有这个授权，应用库会一直是空的。
-3. 把游戏 APK 放进 `/sdcard/armbat/`，或者在应用里用导入功能。
+3. 把游戏 APK 放进 `/sdcard/bit32/`，或者在应用里用导入功能。
 4. 在应用库里点击游戏。
 
-归档可以直接从导入它的卡片上删除。删除只移除 `/sdcard/armbat/` 里的 APK，不会动存档。
+归档可以直接从导入它的卡片上删除。删除只移除 `/sdcard/bit32/` 里的 APK，不会动存档。
 
 ## 文件位置
 
 容器把所有内容放在共享存储的一个文件夹下：用户存储根目录中的 `armbat`，在大多数设备上
-是 `/sdcard/armbat`。私有应用目录不行，因为导入的 APK、存档和扩展文件必须能从文件管理
+是 `/sdcard/bit32`。私有应用目录不行，因为导入的 APK、存档和扩展文件必须能从文件管理
 器访问。访客看到的自己的 `/sdcard` 就是同一个文件夹。
 
 ```
-/sdcard/armbat/
+/sdcard/bit32/
   logs/                            运行时和访客日志文件
   <package>-<version>.apk          导入的归档
   silence/<package>                Bypass checks 的条目
@@ -155,7 +155,7 @@ ARM64。没有模拟的 Android，也没有虚拟磁盘：游戏面对的是真�
 ## 已知限制
 
 - 运行 32 位 ARM 归档：`armeabi-v7a` 和 `armeabi`（ARMv6）。`arm64-v8a` 的游戏本来就不需要
-  Armbat，也不会被翻译。
+  Bit32，也不会被翻译。
 - 没有 Google 服务。需要 Play 账号、许可校验或在线登录的游戏走不远；能离线运行的归档才
   是能跑起来的那些。
 - 仍有部分启动器和引擎会失败。每一个都是从日志里查原因，而不是按包名做特殊处理。
@@ -242,7 +242,7 @@ Apache-2.0 下的 AOSP bionic；参见 `NOTICE`。
 
 ## 支持
 
-Armbat 是在业余时间开发的。如果它对你有用：
+Bit32 是在业余时间开发的。如果它对你有用：
 
 - 月度订阅：[boosty.to/dev.armbat](https://boosty.to/dev.armbat)
 - 一次性捐赠：[dalink.to/dimaxddd](https://dalink.to/dimaxddd)
@@ -254,12 +254,12 @@ Armbat 是在业余时间开发的。如果它对你有用：
 - Discord：[discord.gg/dSpQ7XamWT](https://discord.gg/dSpQ7XamWT)
 - 缺陷与游戏报告：[issues](https://github.com/dima-xd/armbat/issues)
 
-游戏失败时请附上 `/sdcard/armbat/logs/` 里的日志。日志里已经是模块相对偏移，不需要
+游戏失败时请附上 `/sdcard/bit32/logs/` 里的日志。日志里已经是模块相对偏移，不需要
 原始 APK 也能读。
 
 ## 许可证
 
-Armbat 按 Apache License 2.0 授权；见 `LICENSE`。
+Bit32 按 Apache License 2.0 授权；见 `LICENSE`。
 
 捆绑组件保留各自条款：Dynarmic 为 0BSD，Boost 来自 `Vita3K/ext-boost`
 （BSL-1.0），生成的 `runtime/sysroot` 为 AOSP bionic（Apache-2.0），逐字节复制自

@@ -24,7 +24,7 @@ import java.lang.reflect.Proxy
  * alone: this only wraps a proxy that is already installed.
  */
 internal object GuestPackageHook {
-    private const val TAG = "Armbat"
+    private const val TAG = "Bit32"
 
     /**
      * Wraps the archive's proxy, if one is installed, and publishes the

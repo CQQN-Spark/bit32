@@ -99,7 +99,7 @@ fun LaunchScreen(
             }
             Spacer(Modifier.height(18.dp))
             Text(
-                label ?: "Armbat",
+                label ?: "Bit32",
                 color = HoloText,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Normal,

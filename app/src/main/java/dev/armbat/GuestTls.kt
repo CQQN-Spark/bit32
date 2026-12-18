@@ -39,12 +39,12 @@ object GuestTls {
         val kept = protocols.filter { it in supported }
 
         if (kept.isEmpty()) {
-            ArmbatLog.i("Armbat", "tls: no requested protocols supported; keeping defaults")
+            ArmbatLog.i("Bit32", "tls: no requested protocols supported; keeping defaults")
             return
         }
 
         ArmbatLog.i(
-            "Armbat",
+            "Bit32",
             "tls: some requested protocols are unsupported; keeping ${kept.joinToString()}",
         )
         socket.enabledProtocols = kept.toTypedArray()

@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "armbat"
+rootProject.name = "bit32"
 include(":app")

@@ -1,5 +1,7 @@
 package dev.armbat
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -11,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +49,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,7 +89,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
@@ -96,6 +102,21 @@ import kotlin.math.roundToInt
 private const val COLUMNS = 4
 private const val ROWS = 4
 private const val ITEMS_PER_PAGE = COLUMNS * ROWS
+
+/** How the library grid narrows the imported archives. */
+enum class LibraryFilter {
+    ALL,
+    FAVORITES,
+    ARM32,
+    UNSUPPORTED,
+}
+
+/** How the library grid orders the imported archives. */
+enum class LibrarySort {
+    RECENT,
+    NAME,
+    PLAYED,
+}
 
 /**
  * The wallpaper of the reference launcher, rebuilt as gradients: a near-black
@@ -140,7 +161,7 @@ fun SearchBar(
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (query.isEmpty()) {
                     Text(
-                        "Armbat",
+                        "Bit32",
                         color = HoloText.copy(alpha = 0.95f),
                         fontSize = 18.sp,
                         lineHeight = 22.sp,
@@ -232,6 +253,7 @@ fun rememberApkIcon(iconPath: String?): ImageBitmap? {
 private fun LauncherTile(
     app: ApkInfo,
     loading: Boolean,
+    favorite: Boolean = false,
     onLaunch: () -> Unit,
     onMenu: (Rect) -> Unit,
 ) {
@@ -246,12 +268,33 @@ private fun LauncherTile(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        AppIcon(
-            app,
-            Modifier
-                .size(48.dp)
-                .alpha(if (loading) 0.35f else 1f),
-        )
+        Box(Modifier.size(52.dp)) {
+            AppIcon(
+                app,
+                Modifier
+                    .size(48.dp)
+                    .align(Alignment.Center)
+                    .alpha(if (loading) 0.35f else 1f),
+            )
+            if (favorite) {
+                Text(
+                    "★",
+                    color = Color(0xFFFFD54F),
+                    fontSize = 13.sp,
+                    lineHeight = 13.sp,
+                    modifier = Modifier.align(Alignment.TopEnd),
+                )
+            }
+            if (app.isArm64Only) {
+                Text(
+                    "64",
+                    color = Color(0xFFFF8A80),
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.align(Alignment.BottomEnd),
+                )
+            }
+        }
         Spacer(Modifier.height(2.dp))
         Text(
             app.label,
@@ -284,6 +327,8 @@ private class MenuEntry(val label: String, val onClick: () -> Unit)
 fun AppContextMenu(
     app: ApkInfo,
     anchor: Rect,
+    favorite: Boolean,
+    onFavorite: () -> Unit,
     onInfo: () -> Unit,
     onSettings: () -> Unit,
     onShortcut: () -> Unit,
@@ -291,6 +336,12 @@ fun AppContextMenu(
     onDismiss: () -> Unit,
 ) {
     val entries = listOf(
+        MenuEntry(
+            stringResource(
+                if (favorite) R.string.menu_favorite_remove else R.string.menu_favorite_add,
+            ),
+            onFavorite,
+        ),
         MenuEntry(stringResource(R.string.menu_delete), onDelete),
         MenuEntry(stringResource(R.string.menu_info), onInfo),
         MenuEntry(stringResource(R.string.settings), onSettings),
@@ -373,15 +424,91 @@ private class ContextMenuPosition(private val anchor: Rect) : PopupPositionProvi
     }
 }
 
+@StringRes
+private fun filterLabelRes(filter: LibraryFilter): Int = when (filter) {
+    LibraryFilter.ALL -> R.string.filter_all
+    LibraryFilter.FAVORITES -> R.string.filter_favorites
+    LibraryFilter.ARM32 -> R.string.filter_arm32
+    LibraryFilter.UNSUPPORTED -> R.string.filter_unsupported
+}
+
+@StringRes
+private fun sortLabelRes(sort: LibrarySort): Int = when (sort) {
+    LibrarySort.RECENT -> R.string.sort_recent
+    LibrarySort.NAME -> R.string.sort_name
+    LibrarySort.PLAYED -> R.string.sort_played
+}
+
+private fun nextSort(sort: LibrarySort): LibrarySort = when (sort) {
+    LibrarySort.RECENT -> LibrarySort.NAME
+    LibrarySort.NAME -> LibrarySort.PLAYED
+    LibrarySort.PLAYED -> LibrarySort.RECENT
+}
+
+@Composable
+private fun LibraryFilterBar(
+    filter: LibraryFilter,
+    onFilter: (LibraryFilter) -> Unit,
+    sort: LibrarySort,
+    onSort: (LibrarySort) -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(34.dp)
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (item in LibraryFilter.entries) {
+            val selected = filter == item
+            Text(
+                stringResource(filterLabelRes(item)),
+                color = if (selected) HoloText else HoloDim,
+                fontSize = 11.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(if (selected) HoloBlue.copy(alpha = 0.28f) else HoloRow.copy(alpha = 0.72f))
+                    .border(1.dp, if (selected) HoloBlue else HoloRule, RoundedCornerShape(14.dp))
+                    .kitKatClickable { onFilter(item) }
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+            )
+        }
+        Box(Modifier.height(18.dp).width(1.dp).background(HoloRule))
+        Text(
+            stringResource(R.string.sort_prefix, stringResource(sortLabelRes(sort))),
+            color = HoloBlue,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .clip(RoundedCornerShape(14.dp))
+                .background(HoloRow.copy(alpha = 0.72f))
+                .border(1.dp, HoloRule, RoundedCornerShape(14.dp))
+                .kitKatClickable { onSort(nextSort(sort)) }
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+        )
+    }
+}
+
 @Composable
 fun HomeScreen(
     apps: List<ApkInfo>,
     filtering: Boolean,
     query: String,
     onQueryChange: (String) -> Unit,
+    favorites: Set<String>,
+    filter: LibraryFilter,
+    onFilter: (LibraryFilter) -> Unit,
+    sort: LibrarySort,
+    onSort: (LibrarySort) -> Unit,
     running: String?,
     busy: Boolean,
+    busyMessage: String,
     message: String,
+    libraryEmpty: Boolean,
+    emptyMessage: String,
     onLaunch: (ApkInfo) -> Unit,
     onMenu: (ApkInfo, Rect) -> Unit,
     onAddApk: () -> Unit,
@@ -394,7 +521,7 @@ fun HomeScreen(
     // instead of four rows stretched across the whole workspace.
     val configuration = LocalConfiguration.current
     val columns = maxOf(COLUMNS, (configuration.screenWidthDp / 86f).roundToInt())
-    val contentHeightDp = maxOf(320, configuration.screenHeightDp - 226)
+    val contentHeightDp = maxOf(300, configuration.screenHeightDp - 260)
     val rows = maxOf(ROWS, (contentHeightDp / 100f).roundToInt())
     val cellHeight = (contentHeightDp / rows).dp
     val pages = remember(apps, columns, rows) { apps.chunked(columns * rows) }
@@ -410,11 +537,19 @@ fun HomeScreen(
                     .padding(start = 8.dp, end = 14.dp, top = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Image(
-                    painter = painterResource(R.drawable.ic_launcher_foreground_ny),
-                    contentDescription = null,
-                    modifier = Modifier.size(60.dp),
-                )
+                Box(
+                    Modifier
+                        .size(60.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(Color(0xFF0D1B2A)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.ic_launcher_foreground_ny),
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
                 Spacer(Modifier.width(2.dp))
                 SearchBar(
                     query = query,
@@ -424,6 +559,19 @@ fun HomeScreen(
                 )
             }
 
+            if (!libraryEmpty) {
+                LibraryFilterBar(filter = filter, onFilter = onFilter, sort = sort, onSort = onSort)
+            }
+
+            if (busyMessage.isNotEmpty()) {
+                Text(
+                    busyMessage,
+                    color = HoloBlue,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+                )
+            }
             if (message.isNotEmpty()) {
                 Text(
                     message,
@@ -437,37 +585,52 @@ fun HomeScreen(
             Box(Modifier.weight(1f)) {
                 when {
                     apps.isEmpty() -> BoxWithConstraints(Modifier.fillMaxSize()) {
-                        // A short window (a phone in landscape) still has to fit
-                        // the two lines under the art, so the art takes a share
-                        // of the height rather than a fixed size.
-                        val artHeight = minOf(280.dp, maxHeight * 0.55f)
-                        Column(
-                            Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Image(
-                                painter = painterResource(R.drawable.mascot),
-                                contentDescription = null,
-                                modifier = Modifier.height(artHeight),
-                                contentScale = ContentScale.Fit,
-                            )
-                            Spacer(Modifier.height(18.dp))
-                            Text(
-                                stringResource(R.string.empty_title),
-                                color = HoloText,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                style = TextStyle(
-                                    shadow = Shadow(Color.Black, Offset(0f, 2f), 4f),
-                                ),
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                stringResource(R.string.empty_hint),
-                                color = HoloDim,
-                                fontSize = 13.sp,
-                            )
+                        if (libraryEmpty) {
+                            // A short window (a phone in landscape) still has to fit
+                            // the two lines under the art, so the art takes a share
+                            // of the height rather than a fixed size.
+                            val artHeight = minOf(280.dp, maxHeight * 0.55f)
+                            Column(
+                                Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Image(
+                                    painter = painterResource(R.drawable.mascot),
+                                    contentDescription = null,
+                                    modifier = Modifier.height(artHeight),
+                                    contentScale = ContentScale.Fit,
+                                )
+                                Spacer(Modifier.height(18.dp))
+                                Text(
+                                    stringResource(R.string.empty_title),
+                                    color = HoloText,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    style = TextStyle(
+                                        shadow = Shadow(Color.Black, Offset(0f, 2f), 4f),
+                                    ),
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    stringResource(R.string.empty_hint),
+                                    color = HoloDim,
+                                    fontSize = 13.sp,
+                                )
+                            }
+                        } else {
+                            Box(
+                                Modifier.fillMaxSize().padding(horizontal = 36.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    emptyMessage,
+                                    color = HoloDim,
+                                    fontSize = 14.sp,
+                                    lineHeight = 20.sp,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
                         }
                     }
 
@@ -481,6 +644,7 @@ fun HomeScreen(
                                 LauncherTile(
                                     app = app,
                                     loading = running == app.path,
+                                    favorite = favorites.contains(app.packageName),
                                     onLaunch = { onLaunch(app) },
                                     onMenu = { anchor -> onMenu(app, anchor) },
                                 )
@@ -502,6 +666,7 @@ fun HomeScreen(
                                                 LauncherTile(
                                                     app = app,
                                                     loading = running == app.path,
+                                                    favorite = favorites.contains(app.packageName),
                                                     onLaunch = { onLaunch(app) },
                                                     onMenu = { anchor -> onMenu(app, anchor) },
                                                 )
@@ -814,6 +979,28 @@ private fun PackageHeader(app: ApkInfo) {
     }
 }
 
+@StringRes
+private fun compatStatusRes(status: String): Int = when (status.lowercase(Locale.ROOT)) {
+    "playable" -> R.string.compat_playable
+    "ingame" -> R.string.compat_ingame
+    "menus" -> R.string.compat_menus
+    "boots" -> R.string.compat_boots
+    "nothing" -> R.string.compat_nothing
+    else -> R.string.compat_unknown
+}
+
+@Composable
+private fun compatStatusColor(status: String): Color = when (status.lowercase(Locale.ROOT)) {
+    "playable" -> Color(0xFF7BD88F)
+    "ingame" -> Color(0xFF7FD1E6)
+    "menus" -> Color(0xFFF2C14E)
+    "boots" -> Color(0xFFE69F5A)
+    "nothing" -> HoloRust
+    else -> HoloDim
+}
+
+private class CompatResult(val game: Compatibility.Game?)
+
 @Composable
 fun DetailsScreen(
     app: ApkInfo,
@@ -824,6 +1011,13 @@ fun DetailsScreen(
     onDelete: () -> Unit,
 ) {
     val context = LocalContext.current
+    val launches = remember(app.packageName) { GamePrefs.launchCount(context, app.packageName) }
+    val lastPlayed = remember(app.packageName) { GamePrefs.lastPlayed(context, app.packageName) }
+    val compatState by produceState<CompatResult?>(null, app.packageName) {
+        value = withContext(Dispatchers.IO) {
+            CompatResult(Compatibility.lookup(context, app.packageName))
+        }
+    }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(HoloBlack)) {
             HoloHeader(app.label, onBack)
@@ -839,6 +1033,11 @@ fun DetailsScreen(
                 InfoLine(stringResource(R.string.version), app.version.ifBlank { "" })
                 InfoLine(stringResource(R.string.file), File(app.path).name)
                 InfoLine(stringResource(R.string.added), addedLabel(app.modifiedMs))
+                InfoLine(stringResource(R.string.launches), launches.toString())
+                InfoLine(
+                    stringResource(R.string.last_played),
+                    if (lastPlayed > 0L) addedLabel(lastPlayed) else stringResource(R.string.never),
+                )
                 InfoLine("SDK", "${app.minSdk} / ${app.targetSdk}")
                 // What this archive draws with. A run's own record wins; without
                 // one the archive is read instead, so the answer is there before
@@ -851,6 +1050,115 @@ fun DetailsScreen(
                 InfoLine("ARMv7", app.armV7.size.toString())
                 InfoLine("ARMv6", app.armV6.size.toString())
                 InfoLine("ARM64", app.arm64.size.toString())
+
+                SectionLabel(stringResource(R.string.abi_check))
+                val abiLabel = when {
+                    app.isArm64Only -> R.string.abi_arm64_only
+                    app.hasArm32 -> R.string.abi_ready
+                    else -> R.string.abi_java_only
+                }
+                val abiColor = when {
+                    app.isArm64Only -> HoloRust
+                    app.hasArm32 -> Color(0xFF7BD88F)
+                    else -> HoloDim
+                }
+                Text(
+                    stringResource(abiLabel),
+                    color = abiColor,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 8.dp),
+                )
+
+                SectionLabel(stringResource(R.string.section_compatibility))
+                val state = compatState
+                if (state == null) {
+                    Text("…", color = HoloDim, fontSize = 13.sp, modifier = Modifier.padding(vertical = 4.dp))
+                } else {
+                    val game = state.game
+                    if (game == null) {
+                        Text(
+                            stringResource(R.string.compat_none),
+                            color = HoloDim,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            modifier = Modifier.padding(vertical = 4.dp),
+                        )
+                    } else {
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(HoloRow.copy(alpha = 0.78f))
+                                .border(1.dp, HoloRule, RoundedCornerShape(4.dp))
+                                .padding(12.dp),
+                        ) {
+                            Text(
+                                stringResource(
+                                    R.string.compat_reports,
+                                    game.reportCount,
+                                    stringResource(compatStatusRes(game.status)),
+                                ),
+                                color = compatStatusColor(game.status),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            val best = game.reports.firstOrNull()
+                            if (best != null) {
+                                val meta = buildList {
+                                    if (best.device.isNotBlank()) {
+                                        add(context.getString(R.string.compat_tested, best.device))
+                                    }
+                                    if (best.version.isNotBlank() || best.build.isNotBlank()) {
+                                        add(
+                                            context.getString(
+                                                R.string.compat_build,
+                                                best.version.ifBlank { "?" },
+                                                best.build.ifBlank { "?" },
+                                            ),
+                                        )
+                                    }
+                                }
+                                if (meta.isNotEmpty()) {
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        meta.joinToString(" · "),
+                                        color = HoloDim,
+                                        fontSize = 11.sp,
+                                        lineHeight = 15.sp,
+                                    )
+                                }
+                                if (best.notes.isNotBlank()) {
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        best.notes,
+                                        color = HoloText,
+                                        fontSize = 12.sp,
+                                        lineHeight = 17.sp,
+                                    )
+                                }
+                            }
+                            if (game.reportCount > game.reports.size) {
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    stringResource(
+                                        R.string.compat_more,
+                                        game.reportCount - game.reports.size,
+                                    ),
+                                    color = HoloDim,
+                                    fontSize = 11.sp,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            stringResource(R.string.compat_attribution),
+                            color = HoloDim.copy(alpha = 0.65f),
+                            fontSize = 10.sp,
+                        )
+                    }
+                }
+
                 SectionLabel(stringResource(R.string.libraries))
                 // The ABI is printed per library because an archive can carry
                 // both 32-bit directories; the platform runs only one of them.
@@ -875,6 +1183,15 @@ fun DetailsScreen(
                         }
                     }
                 }
+                if (app.isArm64Only) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        stringResource(R.string.error_arm64_only_detail, app.label),
+                        color = HoloRust,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                    )
+                }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(HoloRule))
             if (launching || launchError.isNotEmpty()) {
@@ -888,7 +1205,7 @@ fun DetailsScreen(
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 HoloButton(
                     label = stringResource(R.string.launch),
-                    enabled = !launching,
+                    enabled = !launching && !app.isArm64Only,
                     modifier = Modifier.weight(1f),
                     onClick = onLaunch,
                 )
@@ -948,6 +1265,114 @@ fun PackageSettingsScreen(app: ApkInfo, onBack: () -> Unit, onSilence: () -> Uni
         mutableStateOf(GuestServicesFramework.shown(context, app.packageName))
     }
     var frameworkOpen by remember(app.packageName) { mutableStateOf(false) }
+
+    // Save backups live beside the library under bit32/backups. The list is
+    // reloaded after a backup so the restore row follows a new snapshot without
+    // leaving the screen.
+    val backupScope = rememberCoroutineScope()
+    val backupDir = remember { GameDataBackup.directory(GuestStorage.root()) }
+    var backups by remember(app.packageName) {
+        mutableStateOf(GameDataBackup.list(backupDir, app.packageName))
+    }
+    var backupBusy by remember { mutableStateOf(false) }
+    var restoreOpen by remember { mutableStateOf(false) }
+    var backupNotice by remember { mutableStateOf<Pair<String, String?>?>(null) }
+
+    fun startBackup() {
+        if (backupBusy) {
+            return
+        }
+        backupBusy = true
+        backupScope.launch {
+            try {
+                val outcome = withContext(Dispatchers.IO) {
+                    try {
+                        val result = GameDataBackup.create(
+                            packageName = app.packageName,
+                            dataDir = GuestStorage.dataDir(app.packageName),
+                            backupDir = backupDir,
+                        )
+                        Result.success(result to GameDataBackup.list(backupDir, app.packageName))
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Throwable) {
+                        Result.failure(error)
+                    }
+                }
+                outcome.fold(
+                    onSuccess = { (result, updated) ->
+                        backups = updated
+                        val count = readableSize(
+                            result.backup.sizeBytes,
+                            context.getString(R.string.unit_mb),
+                            context.getString(R.string.unit_kb),
+                        )
+                        backupNotice = context.getString(R.string.backup_done_title) to context.getString(
+                            R.string.backup_done_detail,
+                            result.files,
+                            count,
+                            result.backup.file.name,
+                        )
+                    },
+                    onFailure = { error ->
+                        backupNotice = if (error is NoGameDataException) {
+                            context.getString(R.string.backup_no_data_title) to
+                                context.getString(R.string.backup_no_data_detail)
+                        } else {
+                            context.getString(R.string.backup_failed_title) to
+                                (error.message ?: error.javaClass.simpleName)
+                        }
+                    },
+                )
+            } finally {
+                backupBusy = false
+            }
+        }
+    }
+
+    fun startRestore(info: BackupInfo) {
+        if (backupBusy) {
+            return
+        }
+        backupBusy = true
+        backupScope.launch {
+            try {
+                val outcome = withContext(Dispatchers.IO) {
+                    try {
+                        Result.success(
+                            GameDataBackup.restore(info.file, GuestStorage.dataDir(app.packageName)),
+                        )
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Throwable) {
+                        Result.failure(error)
+                    }
+                }
+                outcome.fold(
+                    onSuccess = { result ->
+                        val count = readableSize(
+                            result.bytes,
+                            context.getString(R.string.unit_mb),
+                            context.getString(R.string.unit_kb),
+                        )
+                        backupNotice = context.getString(R.string.backup_restore_done_title) to
+                            context.getString(
+                                R.string.backup_restore_done_detail,
+                                result.files,
+                                count,
+                                result.skipped,
+                            )
+                    },
+                    onFailure = { error ->
+                        backupNotice = context.getString(R.string.backup_restore_failed_title) to
+                            (error.message ?: error.javaClass.simpleName)
+                    },
+                )
+            } finally {
+                backupBusy = false
+            }
+        }
+    }
 
     val globalWidescreen = GuestScreen.widescreen(context, null)
     val globalResolution = GuestScreen.resolution(context, null)
@@ -1030,6 +1455,35 @@ fun PackageSettingsScreen(app: ApkInfo, onBack: () -> Unit, onSilence: () -> Uni
                         )
                     },
                     onClick = { standaloneOpen = true },
+                )
+                SectionLabel(stringResource(R.string.section_save_data))
+                SettingsRow(
+                    title = stringResource(R.string.backup_now),
+                    summary = if (backupBusy) {
+                        stringResource(R.string.backup_working_backup)
+                    } else {
+                        stringResource(R.string.backup_now_summary)
+                    },
+                    onClick = { startBackup() },
+                )
+                HoloDivider()
+                SettingsRow(
+                    title = stringResource(R.string.backup_restore),
+                    summary = when {
+                        backupBusy -> stringResource(R.string.backup_working_restore)
+                        backups.isEmpty() -> stringResource(R.string.backup_restore_empty)
+                        else -> stringResource(R.string.backup_count, backups.size)
+                    },
+                    onClick = {
+                        if (!backupBusy) {
+                            if (backups.isEmpty()) {
+                                backupNotice = context.getString(R.string.backup_restore) to
+                                    context.getString(R.string.backup_restore_empty)
+                            } else {
+                                restoreOpen = true
+                            }
+                        }
+                    },
                 )
                 SectionLabel(stringResource(R.string.section_app))
                 // The entries that keep this archive's own protection SDK out
@@ -1182,6 +1636,33 @@ fun PackageSettingsScreen(app: ApkInfo, onBack: () -> Unit, onSilence: () -> Uni
                 onDismiss = { frameworkOpen = false },
             )
         }
+
+        if (restoreOpen) {
+            ChoiceDialog(
+                title = stringResource(R.string.backup_dialog_title),
+                options = backups.map { info ->
+                    info to context.getString(
+                        R.string.backup_snapshot_of,
+                        formatTimestamp(info.timestamp),
+                        readableSize(
+                            info.sizeBytes,
+                            context.getString(R.string.unit_mb),
+                            context.getString(R.string.unit_kb),
+                        ),
+                    )
+                },
+                selected = null,
+                onPick = { info ->
+                    restoreOpen = false
+                    startRestore(info)
+                },
+                onDismiss = { restoreOpen = false },
+            )
+        }
+
+        backupNotice?.let { (title, text) ->
+            MessageDialog(title = title, text = text, onDismiss = { backupNotice = null })
+        }
     }
 }
 
@@ -1222,6 +1703,7 @@ fun SettingsScreen(
     onImageMode: (Int) -> Unit,
     onChannel: (String) -> Unit,
     onCheckUpdates: () -> Unit,
+    onLogs: () -> Unit,
     onAbout: () -> Unit,
     onTheme: () -> Unit,
     onWallpaper: () -> Unit,
@@ -1331,6 +1813,12 @@ fun SettingsScreen(
                         onClick = onCheckUpdates,
                     )
                 }
+                SectionLabel(stringResource(R.string.section_diagnostics))
+                SettingsRow(
+                    title = stringResource(R.string.log_viewer),
+                    summary = stringResource(R.string.log_viewer_summary),
+                    onClick = onLogs,
+                )
                 SectionLabel(stringResource(R.string.section_about))
                 SettingsRow(
                     title = stringResource(R.string.app_name),
@@ -2096,7 +2584,7 @@ fun DataProgressDialog(name: String, percent: Int, onCancel: () -> Unit) {
 private fun <T> ChoiceDialog(
     title: String,
     options: List<Pair<T, String>>,
-    selected: T,
+    selected: T?,
     onPick: (T) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -2336,6 +2824,116 @@ fun UpdateDialog(
     }
 }
 
+private class LogView(val text: String, val meta: String)
+
+@Composable
+fun LogsScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    var refresh by remember { mutableStateOf(0) }
+    var status by remember { mutableStateOf("") }
+    val view by produceState<LogView?>(null, refresh) {
+        value = withContext(Dispatchers.IO) {
+            val file = SessionLog.file(context)
+            val text = SessionLog.tail(file)
+            val size = readableSize(
+                file.length(),
+                context.getString(R.string.unit_mb),
+                context.getString(R.string.unit_kb),
+            )
+            LogView(text = text, meta = "${file.absolutePath} · $size")
+        }
+    }
+    val loaded = view
+    val text = loaded?.text.orEmpty()
+    Column(Modifier.fillMaxSize().background(HoloBlack)) {
+        HoloHeader(stringResource(R.string.logs_title), onBack)
+        Text(
+            when {
+                loaded == null -> "…"
+                text.isEmpty() -> stringResource(R.string.logs_empty)
+                else -> stringResource(R.string.logs_tail_note, text.lines().size, loaded.meta)
+            },
+            color = HoloDim,
+            fontSize = 11.sp,
+            lineHeight = 15.sp,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+        if (status.isNotEmpty()) {
+            Text(
+                status,
+                color = HoloBlue,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+            )
+        }
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 4.dp)
+                .background(HoloRow.copy(alpha = 0.55f))
+                .border(1.dp, HoloRule, RoundedCornerShape(3.dp))
+                .padding(8.dp),
+        ) {
+            if (loaded == null) {
+                Text("…", color = HoloDim, fontSize = 13.sp)
+            } else {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    Text(
+                        text.ifEmpty { stringResource(R.string.logs_empty) },
+                        color = HoloText,
+                        fontSize = 10.sp,
+                        lineHeight = 14.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            HoloButton(
+                label = stringResource(R.string.logs_refresh),
+                enabled = true,
+                modifier = Modifier.weight(1f),
+                onClick = {
+                    status = ""
+                    refresh += 1
+                },
+            )
+            HoloButton(
+                label = stringResource(R.string.logs_copy),
+                enabled = text.isNotEmpty(),
+                modifier = Modifier.weight(1f),
+                onClick = {
+                    val clipboard = context.getSystemService(ClipboardManager::class.java)
+                    clipboard?.setPrimaryClip(ClipData.newPlainText("Bit32 session log", text))
+                    status = context.getString(R.string.logs_copied)
+                },
+            )
+            HoloButton(
+                label = stringResource(R.string.logs_share),
+                enabled = text.isNotEmpty(),
+                modifier = Modifier.weight(1f),
+                onClick = {
+                    val title = context.getString(R.string.logs_share_title)
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, title)
+                        putExtra(Intent.EXTRA_TEXT, text)
+                    }
+                    runCatching {
+                        context.startActivity(Intent.createChooser(intent, title))
+                    }
+                    Unit
+                },
+            )
+        }
+    }
+}
+
 @Composable
 fun AboutScreen(appCount: Int, version: String, onBack: () -> Unit = {}) {
     val context = LocalContext.current
@@ -2362,7 +2960,7 @@ fun AboutScreen(appCount: Int, version: String, onBack: () -> Unit = {}) {
                 AppMark()
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    "Armbat",
+                    "Bit32",
                     color = HoloText,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
@@ -2399,38 +2997,16 @@ fun AboutScreen(appCount: Int, version: String, onBack: () -> Unit = {}) {
             }
 
             SectionLabel(stringResource(R.string.section_links))
-            AboutLinkRow(stringResource(R.string.link_website), "armbat.arcueid.space") {
-                openLink("https://armbat.arcueid.space")
+            AboutLinkRow(stringResource(R.string.link_bit32), "github.com/CQQN-Spark/bit32") {
+                openLink("https://github.com/CQQN-Spark/bit32")
             }
             HoloDivider()
             AboutLinkRow(stringResource(R.string.link_github), "github.com/dima-xd/armbat") {
                 openLink("https://github.com/dima-xd/armbat")
             }
             HoloDivider()
-            AboutLinkRow(stringResource(R.string.link_discord), "discord.gg/dSpQ7XamWT") {
-                openLink("https://discord.gg/dSpQ7XamWT")
-            }
-
-            SectionLabel(stringResource(R.string.section_support))
-            AboutLinkRow(
-                title = stringResource(R.string.link_monthly),
-                value = "boosty.to/dev.armbat",
-            ) {
-                openLink("https://boosty.to/dev.armbat")
-            }
-            HoloDivider()
-            AboutLinkRow(
-                title = stringResource(R.string.link_donation),
-                value = "dalink.to/dimaxddd",
-            ) {
-                openLink("https://dalink.to/dimaxddd")
-            }
-            HoloDivider()
-            AboutLinkRow(
-                title = stringResource(R.string.link_crypto),
-                value = "abuchi.lol/support",
-            ) {
-                openLink("https://abuchi.lol/support")
+            AboutLinkRow(stringResource(R.string.link_website_upstream), "armbat.arcueid.space") {
+                openLink("https://armbat.arcueid.space")
             }
 
             Column(
@@ -2439,7 +3015,16 @@ fun AboutScreen(appCount: Int, version: String, onBack: () -> Unit = {}) {
                     .padding(horizontal = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(18.dp))
+                Text(
+                    stringResource(R.string.about_compat_note),
+                    color = HoloDim.copy(alpha = 0.8f),
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+                Spacer(Modifier.height(20.dp))
                 HoloDivider()
                 Spacer(Modifier.height(14.dp))
                 Text(
@@ -2464,8 +3049,8 @@ private fun AppMark() {
         Modifier
             .size(72.dp)
             .clip(RoundedCornerShape(8.dp))
-            .background(Color.White)
-            .border(1.dp, Color(0xFFB9B9C6), RoundedCornerShape(8.dp)),
+            .background(Color(0xFF0D1B2A))
+            .border(1.dp, Color(0xFF24455F), RoundedCornerShape(8.dp)),
         contentAlignment = Alignment.Center,
     ) {
         Image(
@@ -2528,6 +3113,7 @@ private fun RadioMark(selected: Boolean) {
 @Composable
 fun AppsScreen(
     apps: List<ApkInfo>,
+    favorites: Set<String> = emptySet(),
     running: String?,
     onLaunch: (ApkInfo) -> Unit,
     onMenu: (ApkInfo, Rect) -> Unit,
@@ -2545,6 +3131,7 @@ fun AppsScreen(
                     LauncherTile(
                         app = app,
                         loading = running == app.path,
+                        favorite = favorites.contains(app.packageName),
                         onLaunch = { onLaunch(app) },
                         onMenu = { anchor -> onMenu(app, anchor) },
                     )
@@ -2554,17 +3141,26 @@ fun AppsScreen(
     }
 }
 
+private fun formatTimestamp(milliseconds: Long): String =
+    SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(milliseconds))
+
 @Composable
 private fun addedLabel(milliseconds: Long): String = remember(milliseconds) {
-    SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(milliseconds))
+    formatTimestamp(milliseconds)
+}
+
+private fun readableSize(bytes: Long, megabytesUnit: String, kilobytesUnit: String): String {
+    val megabytes = bytes / 1048576.0
+    return if (megabytes >= 1.0) {
+        String.format(Locale.US, "%.1f %s", megabytes, megabytesUnit)
+    } else {
+        String.format(Locale.US, "%.0f %s", bytes / 1024.0, kilobytesUnit)
+    }
 }
 
 @Composable
-private fun sizeLabel(bytes: Long): String {
-    val megabytes = bytes / 1048576.0
-    return if (megabytes >= 1.0) {
-        String.format(Locale.US, "%.1f %s", megabytes, stringResource(R.string.unit_mb))
-    } else {
-        String.format(Locale.US, "%.0f %s", bytes / 1024.0, stringResource(R.string.unit_kb))
-    }
-}
+private fun sizeLabel(bytes: Long): String = readableSize(
+    bytes,
+    stringResource(R.string.unit_mb),
+    stringResource(R.string.unit_kb),
+)

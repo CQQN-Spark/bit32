@@ -1,16 +1,26 @@
-Armbat runs 32-bit ARM Android apps and games on phones that have no 32-bit support at all, which is most current 64-bit-only devices. No root required.
+Bit32 runs old 32-bit ARM Android games on 64-bit-only phones that no longer support 32-bit apps. No root required.
 
-You import an APK from your storage, launch it, and delete it when you no longer need it. Imported apps are never installed into the system; they run inside Armbat. Java code runs on the device's own ART, and native ARM32 code is translated to ARM64 on the fly by a JIT based on Dynarmic.
+Import one or several APKs, launch them, and keep your saves backed up. Imported apps are never installed into the system; they run inside Bit32. Java code runs on the device's own ART, and native ARM32 code is translated to ARM64 on the fly by a JIT based on Dynarmic.
 
-Armbat never downloads apps: every APK is a file you provide, and imported apps run offline.
+Bit32 is a fork of the open-source Armbat project with:
+* Batch APK import with progress
+* Favourites, filtering (all / favourites / 32-bit / 64-bit only) and sorting
+* Clear 32-bit readiness checks and a launch guard for 64-bit-only archives
+* Offline community compatibility notes bundled for 236 games
+* Per-game save backup and restore into /sdcard/bit32/backups
+* In-app session log viewer with copy and share
+* Play history and last-played dates
+
+Bit32 never downloads games: every APK is a file you provide, and imported games can run offline.
 
 Requirements:
-
 * Android 12 (API 31) or newer on arm64-v8a
-* A GPU driver with EGL and GLES 2.0 or newer, rendering is forwarded to the driver
-* "All files access" permission: the library, app data and expansion files are kept in /sdcard/armbat so a file manager can reach them
-* 32-bit ARM APKs are supported: armeabi-v7a and the older armeabi (ARMv6)
+* A GPU driver with EGL and GLES 2.0 or newer
+* "All files access" permission: the library, saves, backups and logs live in /sdcard/bit32
+* 32-bit ARM APKs only: armeabi-v7a and the older armeabi (ARMv6). 64-bit-only apps are not supported.
 
-An APK's manifest does not belong to any installed package, so Armbat declares the permissions ARMv7-era apps commonly ask for and requests only the ones a given app actually needs, in one dialog before it starts. A permission Armbat does not declare cannot be granted to an app at all.
-
-Games need no account and no network. Apps that require Google Play services will not work.
+Files:
+* /sdcard/bit32/ - imported APKs
+* /sdcard/bit32/android/ - per-game saves and expansion files
+* /sdcard/bit32/backups/ - save snapshots
+* /sdcard/bit32/logs/ - session log

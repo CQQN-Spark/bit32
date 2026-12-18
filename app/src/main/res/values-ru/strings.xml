@@ -19,12 +19,12 @@
     <string name="about">О программе</string>
     <string name="theme">Тема</string>
     <string name="wallpaper">Обои</string>
-    <string name="theme_original">Armbat Original</string>
-    <string name="theme_original_summary">Оригинальный стиль Armbat</string>
+    <string name="theme_original">Bit32 Original</string>
+    <string name="theme_original_summary">Оригинальный стиль Bit32</string>
     <string name="theme_kitkat">Android 4.4 KitKat</string>
     <string name="theme_kitkat_summary">Штатный Holo из Android 4.4</string>
     <string name="wallpaper_picker_title">Обои</string>
-    <string name="wallpaper_armbat">Armbat</string>
+    <string name="wallpaper_armbat">Bit32</string>
     <string name="wallpaper_kitkat">KitKat</string>
     <string name="wallpaper_custom">Своё изображение</string>
     <string name="wallpaper_set">УСТАНОВИТЬ ОБОИ</string>
@@ -70,7 +70,7 @@
     <string name="ok">ОК</string>
     <string name="error_permission">Нет разрешения READ_PHONE_STATE</string>
     <string name="storage_access_title">Доступ к файлам</string>
-    <string name="storage_access_detail">Разрешите доступ ко всем файлам, чтобы контейнер использовал /sdcard/armbat.</string>
+    <string name="storage_access_detail">Разрешите доступ ко всем файлам, чтобы контейнер использовал /sdcard/bit32.</string>
     <string name="error_no_activity">В манифесте нет Activity</string>
     <string name="error_no_dex">В APK нет classes.dex</string>
     <string name="error_not_activity">%1$s  не Activity</string>
@@ -142,7 +142,7 @@
     <string name="update_now">ОБНОВИТЬ</string>
     <string name="update_later">ПОЗЖЕ</string>
     <string name="install_permission_title">Разрешите установку обновлений</string>
-    <string name="install_permission_detail">Разрешите Armbat устанавливать неизвестные приложения в настройках системы и снова нажмите «ОБНОВИТЬ».</string>
+    <string name="install_permission_detail">Разрешите Bit32 устанавливать неизвестные приложения в настройках системы и снова нажмите «ОБНОВИТЬ».</string>
     <string name="silence">Обход проверок</string>
     <string name="silence_state_default">По умолчанию</string>
     <string name="silence_state_edited">Свой файл</string>

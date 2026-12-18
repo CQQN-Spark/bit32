@@ -4241,7 +4241,7 @@ class GuestLauncher(private val host: Activity) {
     }
 
     private companion object {
-        const val TAG = "Armbat"
+        const val TAG = "Bit32"
         const val DEX_HEADER_SIZE = 0x70
         const val DEX_MIN_BYTES = 64 * 1024
         const val DEX_MAX_BYTES = 256 * 1024 * 1024
@@ -4339,10 +4339,10 @@ private fun createGuestWindowManager(context: Context, token: IBinder?): WindowM
                 val setter = type.getDeclaredMethod("setDefaultToken", IBinder::class.java)
                 setter.isAccessible = true
                 setter.invoke(manager, token)
-            }.onFailure { ArmbatLog.w("Armbat", "guest default window token: $it") }
+            }.onFailure { ArmbatLog.w("Bit32", "guest default window token: $it") }
         }
         manager
-    }.onFailure { ArmbatLog.w("Armbat", "guest window manager: $it") }.getOrNull()
+    }.onFailure { ArmbatLog.w("Bit32", "guest window manager: $it") }.getOrNull()
 
 /**
  * The default display adjusted by the guest's Resources: the real display id 0
@@ -4360,4 +4360,4 @@ private fun compatibleDisplay(resources: Resources): Display? = runCatching {
     )
     method.isAccessible = true
     method.invoke(instance, Display.DEFAULT_DISPLAY, resources) as? Display
-}.onFailure { ArmbatLog.w("Armbat", "guest display: $it") }.getOrNull()
+}.onFailure { ArmbatLog.w("Bit32", "guest display: $it") }.getOrNull()

@@ -22,10 +22,19 @@ data class ApkInfo(
     val armV6: List<String>,
     val arm64: List<String>,
     val iconPath: String?,
-)
+) {
+    /** Whether the archive carries a library for one of the supported 32-bit ABIs. */
+    val hasArm32: Boolean get() = armV7.isNotEmpty() || armV6.isNotEmpty()
+
+    /** An archive with only 64-bit native code cannot be run by the 32-bit translation layer. */
+    val isArm64Only: Boolean get() = !hasArm32 && arm64.isNotEmpty()
+
+    /** Whether the archive carries any native library at all. */
+    val hasNative: Boolean get() = hasArm32 || arm64.isNotEmpty()
+}
 
 /**
- * The library on disk: armbat on the shared storage holds the archives, and a
+ * The library on disk: bit32 on the shared storage holds the archives, and a
  * game's data and expansion files live next to them under android/, so the
  * whole tree can be filled and copied with a file manager. Metadata is read
  * from the archives themselves.
@@ -145,7 +154,7 @@ class Library(private val context: Context) {
             runCatching {
                 GuestDex.prepare(context, apk.absolutePath, packageName, data, obb)
             }.onFailure {
-                ArmbatLog.w("Armbat", "dex prewarm: $it")
+                ArmbatLog.w("Bit32", "dex prewarm: $it")
             }
         }, "armbat-dex-prewarm").apply { isDaemon = true }.start()
     }
@@ -176,7 +185,7 @@ class Library(private val context: Context) {
                             GuestStorage.obbDir(app.packageName),
                         )
                     }.onFailure {
-                        ArmbatLog.w("Armbat", "dex warm ${app.packageName}: $it")
+                        ArmbatLog.w("Bit32", "dex warm ${app.packageName}: $it")
                     }
                 }
             } finally {

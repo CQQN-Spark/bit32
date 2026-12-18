@@ -206,7 +206,7 @@ internal object GuestNatives {
             }
             target.absolutePath
         } catch (error: IOException) {
-            ArmbatLog.w("Armbat", "library stage $path: $error")
+            ArmbatLog.w("Bit32", "library stage $path: $error")
             path
         }
     }

@@ -3,7 +3,7 @@
 A game is rarely one file. Next to the archive there is usually an expansion
 file (`main.<version>.<package>.obb`, sometimes a `patch` too) or a cache folder
 the game reads on first launch, and until now the way to place it was to put it
-into `/sdcard/armbat/android/obb/<package>/` with a file manager.
+into `/sdcard/bit32/android/obb/<package>/` with a file manager.
 
 On Android 11 and newer that road is closed for a different reason than before:
 `Android/data` and `Android/obb` are hidden from every file manager and from the
@@ -68,7 +68,7 @@ Two files are already there and the picker is the wrong tool for a 20 GB dump:
 
 ```bash
 adb push main.1.com.example.obb \
-  /sdcard/armbat/android/obb/com.example/
+  /sdcard/bit32/android/obb/com.example/
 ```
 
 The paths the guest sees are mapped onto the container's tree, so a file placed

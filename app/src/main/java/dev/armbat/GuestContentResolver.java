@@ -26,7 +26,7 @@ import java.lang.reflect.Method;
  * answer for every other authority.
  */
 final class GuestContentResolver extends ContentResolver {
-    private static final String TAG = "Armbat";
+    private static final String TAG = "Bit32";
 
     private final ContentResolver system;
     private final GuestContentProviders providers;
