@@ -32,6 +32,10 @@ unmodified.
   refresh, copy it to the clipboard or share it without adb.
 - **Play history** — each game shows how many times it has been launched and
   when it was last played.
+- **Android 17 service callback fix** — host `ServiceConnection` callbacks are
+  wrapped before being handed to the platform, so old Unity / Play Billing
+  proxies keep working with Android 17's new three-argument callback overload
+  (fixes `NoSuchMethodError: ...onServiceConnected(...IBinderSession)`).
 - **Bit32 identity** — new package name `com.bit32`, new icon, mascot and
   storage root `/sdcard/bit32`. The upstream self-updater is disabled because
   this is an independent fork.

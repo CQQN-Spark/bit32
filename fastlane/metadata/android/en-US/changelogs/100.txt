@@ -5,4 +5,5 @@ Bit32 1.0.0
 * Offline compatibility database for 236 games
 * Per-game save backup and restore with zip path validation
 * In-app session log viewer with copy and share
+* Android 17 host ServiceConnection wrapper fixes Unity/Play Billing callbacks
 * New Bit32 icon, mascot and storage root /sdcard/bit32
